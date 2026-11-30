@@ -13,7 +13,10 @@ namespace VDesk.UI.Shared.ViewModels;
 
 public sealed partial class NodeItemViewModel : ObservableObject
 {
-    public static bool IsInitialEngineSyncActive { get; set; }
+    private static int _activeInitialEngineSyncCount;
+    public static bool IsInitialEngineSyncActive => Volatile.Read(ref _activeInitialEngineSyncCount) > 0;
+    public static void BeginInitialEngineSync() => Interlocked.Increment(ref _activeInitialEngineSyncCount);
+    public static void EndInitialEngineSync() => Interlocked.Decrement(ref _activeInitialEngineSyncCount);
 
     private static readonly IBrush OnlineBrush = new SolidColorBrush(Color.Parse("#22C55E"));
     private static readonly IBrush SavedBrush = new SolidColorBrush(Color.Parse("#F59E0B"));

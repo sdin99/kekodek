@@ -1214,7 +1214,17 @@ public sealed class WorkbenchViewModelTests
                 new StubVault(),
                 new StubMonitor());
 
-            await vm.InitializeAsync(startBackgroundLoops: false);
+            var prevUi = CultureInfo.CurrentUICulture;
+            try
+            {
+                // Simulate English OS (like GitHub Actions windows-latest) to ensure explicit "ko" Loc is preserved when doc.Language == "auto"!
+                CultureInfo.CurrentUICulture = new CultureInfo("en-US");
+                await vm.InitializeAsync(startBackgroundLoops: false);
+            }
+            finally
+            {
+                CultureInfo.CurrentUICulture = prevUi;
+            }
 
             // 1. CPU & Memory health pills show unified Korean status labels
             Assert.Equal("원활", vm.CpuHealthText);

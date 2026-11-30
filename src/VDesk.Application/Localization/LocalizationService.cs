@@ -46,6 +46,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string CurrentCode { get; private set; } = "en";
+    public bool IsAutoMode { get; private set; }
 
     public LocalizationService(string initialLanguage = "auto")
     {
@@ -73,7 +74,9 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     public void SetLanguage(string codeOrAuto)
     {
-        var target = string.Equals(codeOrAuto, "auto", StringComparison.OrdinalIgnoreCase)
+        var isAuto = string.Equals(codeOrAuto, "auto", StringComparison.OrdinalIgnoreCase);
+        IsAutoMode = isAuto;
+        var target = isAuto
             ? DetectSystemCode()
             : NormalizeCode(codeOrAuto);
 

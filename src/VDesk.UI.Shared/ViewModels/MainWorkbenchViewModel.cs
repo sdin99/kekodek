@@ -1509,10 +1509,14 @@ public sealed partial class MainWorkbenchViewModel : ObservableObject, IDisposab
     public async Task InitializeAsync(bool startBackgroundLoops = true, CancellationToken ct = default)
     {
         IsInitialLoading = true;
+        var trackedInitialSync = false;
         try
         {
             _doc = await _workspaceRepo.LoadAsync(ct);
-            Loc.SetLanguage(_doc.Language);
+            if (!string.Equals(_doc.Language, "auto", StringComparison.OrdinalIgnoreCase) || Loc.IsAutoMode)
+            {
+                Loc.SetLanguage(_doc.Language);
+            }
             SelectedLocaleOption = AvailableLocales.FirstOrDefault(l => string.Equals(l.Code, Loc.CurrentCode, StringComparison.OrdinalIgnoreCase))
                                    ?? AvailableLocales.FirstOrDefault();
             ThemeMode = ThemeLayoutMode.ArcFloating;
@@ -1537,7 +1541,11 @@ public sealed partial class MainWorkbenchViewModel : ObservableObject, IDisposab
             SyncProxmoxClustersFromDoc();
 
             // 1. Render saved workspace folders & hosts IMMEDIATELY (< 25ms, zero engine wait!)
-            NodeItemViewModel.IsInitialEngineSyncActive = _engines.Count > 0;
+            if (_engines.Count > 0)
+            {
+                NodeItemViewModel.BeginInitialEngineSync();
+                trackedInitialSync = true;
+            }
             RebuildTreeAndFilteredList();
             OnPropertyChanged(nameof(ShowInitialLoadingOverlay));
             OnPropertyChanged(nameof(ShowWarmStartupSyncBanner));
@@ -1551,7 +1559,10 @@ public sealed partial class MainWorkbenchViewModel : ObservableObject, IDisposab
         }
         finally
         {
-            NodeItemViewModel.IsInitialEngineSyncActive = false;
+            if (trackedInitialSync)
+            {
+                NodeItemViewModel.EndInitialEngineSync();
+            }
             IsInitialLoading = false;
             foreach (var n in _nodeVmById.Values)
             {
