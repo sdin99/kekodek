@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>VDesk.Engines.Wsl</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VDesk.Domain\VDesk.Domain.csproj" />
+    <ProjectReference Include="..\VDesk.Application\VDesk.Application.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Ssh\VDesk.Transports.Ssh.csproj" />
+    <ProjectReference Include="..\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+  </ItemGroup>
+</Project>

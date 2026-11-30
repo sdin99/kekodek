@@ -1,0 +1,30 @@
+﻿# Build & test outputs
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+publish/
+artifacts/
+*.nupkg
+*.snupkg
+
+# IDE & OS metadata
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+Thumbs.db
+.DS_Store
+
+# Logs & local secrets (never commit keys/certs/env)
+*.log
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.ppk
+*.rdp
+*.vsec

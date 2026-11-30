@@ -1,0 +1,31 @@
+﻿<Project>
+  <PropertyGroup>
+    <!-- Single-point rebranding configuration -->
+    <AppDisplayName>Kekodek</AppDisplayName>
+    <AppId>dev.kekodek.client</AppId>
+    <AppDataFolderName>Kekodek</AppDataFolderName>
+    <AppVersion>0.1.0</AppVersion>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version>$(AppVersion)</Version>
+    <Product>$(AppDisplayName)</Product>
+    <Copyright>Copyright (c) 2026 Kekodek Contributors</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+
+    <!-- Supply-chain vulnerability auditing -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="AppDisplayName" Value="$(AppDisplayName)" />
+    <AssemblyMetadata Include="AppId" Value="$(AppId)" />
+    <AssemblyMetadata Include="AppDataFolderName" Value="$(AppDataFolderName)" />
+  </ItemGroup>
+</Project>
+

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" fill="none">
+  <!-- Clean shadow-free Keko Console squircle -->
+  <rect x="8" y="10" width="48" height="44" rx="13" fill="#4F74F3" />
+  <!-- Left 'x' eye (Keko / crashed node) -->
+  <path d="M 17.5 24.5 L 26 33 M 26 24.5 L 17.5 33" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+  <!-- Right '>' prompt eye (Active console) -->
+  <path d="M 35.5 24 L 44 28.75 L 35.5 33.5" stroke="#38BDF8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Terminal underscore -->
+  <line x1="27" y1="41.5" x2="45.5" y2="41.5" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+</svg>

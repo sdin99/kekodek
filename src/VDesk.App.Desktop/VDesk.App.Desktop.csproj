@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>Kekodek</AssemblyName>
+    <RootNamespace>VDesk.App.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\kekodek.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VDesk.Domain\VDesk.Domain.csproj" />
+    <ProjectReference Include="..\VDesk.Application\VDesk.Application.csproj" />
+    <ProjectReference Include="..\VDesk.Infrastructure.Windows\VDesk.Infrastructure.Windows.csproj" />
+    <ProjectReference Include="..\VDesk.Engines.HyperV\VDesk.Engines.HyperV.csproj" />
+    <ProjectReference Include="..\VDesk.Engines.Wsl\VDesk.Engines.Wsl.csproj" />
+    <ProjectReference Include="..\VDesk.Engines.Containers\VDesk.Engines.Containers.csproj" />
+    <ProjectReference Include="..\VDesk.Engines.Proxmox\VDesk.Engines.Proxmox.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Rdp.Windows\VDesk.Transports.Rdp.Windows.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Ssh\VDesk.Transports.Ssh.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Ftp\VDesk.Transports.Ftp.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Vnc\VDesk.Transports.Vnc.csproj" />
+    <ProjectReference Include="..\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+  </ItemGroup>
+</Project>
+
+
+
+
+
+

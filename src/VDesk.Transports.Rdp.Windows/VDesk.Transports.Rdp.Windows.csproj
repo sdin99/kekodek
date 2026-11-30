@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>VDesk.Transports.Rdp.Windows</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VDesk.Domain\VDesk.Domain.csproj" />
+    <ProjectReference Include="..\VDesk.Application\VDesk.Application.csproj" />
+    <ProjectReference Include="..\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+  </ItemGroup>
+</Project>

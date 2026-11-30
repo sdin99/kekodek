@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFramework>
+    <DefineConstants Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(DefineConstants);WINDOWS_TESTS</DefineConstants>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VDesk.Domain\VDesk.Domain.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Application\VDesk.Application.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Engines.Containers\VDesk.Engines.Containers.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Engines.Proxmox\VDesk.Engines.Proxmox.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Transports.Ssh\VDesk.Transports.Ssh.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Transports.Ftp\VDesk.Transports.Ftp.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Transports.Vnc\VDesk.Transports.Vnc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <ProjectReference Include="..\..\src\VDesk.Infrastructure.Windows\VDesk.Infrastructure.Windows.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Engines.HyperV\VDesk.Engines.HyperV.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Engines.Wsl\VDesk.Engines.Wsl.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.Transports.Rdp.Windows\VDesk.Transports.Rdp.Windows.csproj" />
+  </ItemGroup>
+</Project>
+
+
+
+
+
+
+

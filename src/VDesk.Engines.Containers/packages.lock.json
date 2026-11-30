@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "vdesk.application": {
+        "type": "Project",
+        "dependencies": {
+          "VDesk.Domain": "[0.1.0, )"
+        }
+      },
+      "vdesk.domain": {
+        "type": "Project"
+      }
+    }
+  }
+}
