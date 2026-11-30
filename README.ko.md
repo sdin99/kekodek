@@ -43,6 +43,11 @@ Hyper-V 관리자, 원격 데스크톱(`mstsc`), SSH 터미널, SFTP/FTPS 파일
 
 ## 빌드 및 검증 방법
 
+### 포터블 실행 파일 다운로드 및 실행 안내
+
+- **GitHub Releases (무설치 포터블 `.zip`)**: **Releases** 탭에서 `Kekodek-v*-win-x64.zip` (또는 `win-arm64.zip`)을 내려받아 `SHA256SUMS.txt` 해시값을 대조한 뒤 압축을 풀고 `Kekodek.exe`를 바로 실행하세요 (`.NET 10` 런타임 내장 · 관리자 권한 불필요).
+  - *SmartScreen 안내*: 현재 Microsoft Store 등록 준비 단계로 포터블 빌드는 미서명 바이너리로 제공됩니다. 첫 실행 시 Windows의 PC 보호 창이 뜨면 **[추가 정보] → [실행]** 을 눌러 실행할 수 있습니다.
+
 ### 요구 사항
 - Windows 10 / Windows 11 (x64 또는 ARM64)
 - [.NET 10 SDK](https://dotnet.microsoft.com/) (`10.0.100` 이상)

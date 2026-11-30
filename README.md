@@ -61,6 +61,11 @@ Kekodek (VDesk.sln)
 
 ## Build & Verify
 
+### Download & Portable Release
+
+- **GitHub Releases (Portable `.zip`)**: Download `Kekodek-v*-win-x64.zip` (or `win-arm64.zip`) from **Releases**, verify its SHA-256 checksum against `SHA256SUMS.txt`, extract, and launch `Kekodek.exe` (self-contained `.NET 10`, zero admin rights required).
+  - *SmartScreen Note*: Portable builds are currently unsigned while Microsoft Store onboarding is in progress. On first launch, click **More info → Run anyway** if Windows SmartScreen prompts.
+
 ### Prerequisites
 - Windows 10 / Windows 11 (x64 or ARM64)
 - [.NET 10 SDK](https://dotnet.microsoft.com/) (`10.0.100` or newer)
