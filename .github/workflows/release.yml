@@ -38,8 +38,12 @@ jobs:
 
       - name: Build Portable Archives & Microsoft Store MSIX Packages (win-x64 & win-arm64)
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $ver = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart('v') } else { "${{ inputs.version }}" }
+          $ver = if ($env:REF_TYPE -eq "tag") { $env:REF_NAME.TrimStart('v') } elseif ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { "0.1.0" }
           ./scripts/pack-release.ps1 -Version $ver -OutputDir "artifacts/release" -BuildMsix
 
       - name: Upload Portable Release Artifacts
@@ -141,7 +145,6 @@ jobs:
           dotnet publish src/VDesk.App.Android/VDesk.App.Android.csproj \
             -f net10.0-android \
             -c Release \
-            -p:RestorePackagesWithLockFile=false \
             -p:ApplicationDisplayVersion="${VER}" \
             -p:AndroidPackageFormat=apk \
             @"${RSP_PATH}" \
@@ -154,7 +157,6 @@ jobs:
           dotnet publish src/VDesk.App.Android/VDesk.App.Android.csproj \
             -f net10.0-android \
             -c Release \
-            -p:RestorePackagesWithLockFile=false \
             -p:ApplicationDisplayVersion="${VER}" \
             -p:AndroidPackageFormat=aab \
             @"${RSP_PATH}" \

@@ -1,4 +1,4 @@
-# 가져온 곳: sdin99/sorack@b335f3d (b335f3db1365095dade777e63547f46cd71d6a63, 2026-11-20)
+# 기준 원본: sdin99/homelab@34704ed (34704edcdb39ce77dbf3e940d32793d6a1f31712, v1.1.0)
 name: security
 
 on:
@@ -14,6 +14,6 @@ permissions:
 
 jobs:
   # 공개 레포는 비공개 재사용 워크플로(sdin99/homelab)를 부를 수 없으므로(POLICY [5.3]),
-  # sorack@b335f3d (원본 homelab@486887bc v1.0.2) 사본을 로컬 경로로 호출한다.
+  # homelab@34704ed (v1.1.0) 사본을 로컬 경로로 호출한다.
   scan:
     uses: ./.github/workflows/security-scan.yml

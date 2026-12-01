@@ -1,5 +1,5 @@
-# 가져온 곳: sdin99/sorack@b335f3d (b335f3db1365095dade777e63547f46cd71d6a63, 2026-11-20; 원본 sdin99/homelab@486887bc v1.0.2)
-# 변경점: 기획조정실 기준에 맞춰 runs-on: ubuntu-latest -> ubuntu-24.04 고정 (그 외 모든 검사·버전·정책 게이트 동일)
+# 가져온 곳: sdin99/homelab@34704ed (34704edcdb39ce77dbf3e940d32793d6a1f31712, v1.1.0, 2026-11-18)
+# 변경점: 기획조정실 기준에 맞춰 runs-on: ubuntu-latest -> ubuntu-24.04 고정 (그 외 모든 단계·버전·기준선 꼴 검사·정책 게이트 동일)
 name: security-scan
 
 # ── 발행 규칙 (SEC-125, 2026-09-30) ────────────────────────────────────────
@@ -8,6 +8,8 @@ name: security-scan
 # 태그는 "security-scan 규칙 판" 이다. MAJOR = 호출자 입력·동작 호환이 깨짐 ·
 # MINOR = 새 규칙 추가(호출자가 빨개질 수 있음 — 그 갱신 PR 이 레포별 기준선을 넣는 자리) ·
 # PATCH = 오탐 수정·문구.
+# v1.0.3(2026-11-15): 의존성 CVE 단계가 .trivyignore.yaml 을 읽고 무시한 항목을 따로 찍는다(EX-023, 보안 결정).
+# v1.1.0(2026-11-18): 기준선 꼴 검사 — 의존성 예외 만료 필수(90일 이내)·paths 필수·id 와일드카드 금지·옛 .trivyignore 줄마다 exp(SEC-417). MINOR = 새 규칙.
 # ‼ **발행한 태그는 옮기지 않는다.** 잘못 발행했으면 새 PATCH 로 덮는다 — 옮기면 Renovate 가
 #   "같은 태그, 다른 SHA" PR 을 내고, 어느 레포가 어느 판을 쓰는지 태그로 읽을 수 없게 된다.
 # ‼ 접두어 태그(scan-v1…)를 쓰지 않는다 — Renovate 가 semver 로 못 읽어 조용히 안 따라간다.
@@ -46,9 +48,9 @@ jobs:
       contents: read
       pull-requests: read   # gitleaks ScanPullRequest 가 PR 파일 목록을 읽는다
     env:
-      TRIVY_VERSION: "0.70.0"
+      SCAN_TRIVY_VERSION: "0.70.0"  # 접두를 TRIVY_ 로 두지 않는다 — trivy 가 TRIVY_* 를 제 설정으로 읽는다(보안 R2)
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           fetch-depth: 0
 
@@ -56,10 +58,10 @@ jobs:
       - name: Install trivy / kubeconform
         run: |
           set -euo pipefail
-          tb="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tb="trivy_${SCAN_TRIVY_VERSION}_Linux-64bit.tar.gz"
+          base="https://github.com/aquasecurity/trivy/releases/download/v${SCAN_TRIVY_VERSION}"
           curl -fsSL -o "$tb" "$base/$tb"
-          curl -fsSL -o trivy-sums.txt "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          curl -fsSL -o trivy-sums.txt "$base/trivy_${SCAN_TRIVY_VERSION}_checksums.txt"
           grep "  ${tb}$" trivy-sums.txt | sha256sum -c -
           tar xzf "$tb" trivy && sudo mv trivy /usr/local/bin/
 
@@ -132,7 +134,14 @@ jobs:
       - name: trivy (의존성 CVE)
         id: trivyfs
         continue-on-error: true
-        run: trivy fs --scanners vuln --ignore-unfixed --severity CRITICAL,HIGH --exit-code 1 .
+        # v1.0.3: 레포의 .trivyignore.yaml 을 이 단계도 읽는다(전에는 misconfig·Dockerfile 단계만 읽어, 의존성 예외가
+        #   CI 에서 먹지 않았다 — rowsel#4, EX-023). 무시한 항목은 --show-suppressed 로 리포트에 따로 찍힌다
+        #   ('무시하면 사라진다' 를 메움, SEC-128 ①). trivy config 는 이 플래그를 받지 않는다(0.75 'unknown flag' 실측).
+        run: |
+          set -uo pipefail
+          ignore=()
+          [ -f .trivyignore.yaml ] && ignore=(--ignorefile .trivyignore.yaml)
+          trivy fs --scanners vuln --ignore-unfixed --severity CRITICAL,HIGH --show-suppressed --exit-code 1 "${ignore[@]}" .
 
       - name: trivy (K8s misconfig)
         id: trivyconf
@@ -232,6 +241,142 @@ jobs:
                           print(f"::warning file=.trivyignore.yaml::[{e.get('id')}] paths '{pat}' 이 어느 기준(레포 루트 · {' · '.join(bases[1:]) or '매니페스트 디렉토리 없음'})으로도 파일과 맞지 않는다 — 이 항목은 아무것도 무시하지 않는다")
           print(f"기준선 경로 {n}개 · 어느 기준과도 안 맞는 것 {bad}개 (K8s 단계=스캔 디렉토리 기준, Dockerfile 단계=레포 루트 기준)")
           PY
+
+      - name: 기준선 꼴 검사 (.trivyignore.yaml · .trivyignore)
+        id: ignoreform
+        continue-on-error: true
+        # v1.1.0(SEC-417, 보안 배정 2026-11-18): 무시 항목은 '언제까지·어디만·무엇 하나' 가 적혀 있어야 한다.
+        #   .trivyignore.yaml vulnerabilities·secrets → expired_at 필수, 오늘(UTC)+90일 이내
+        #   .trivyignore.yaml vulnerabilities         → paths 는 글롭 없는 글자 그대로의 경로만
+        #   .trivyignore.yaml 다른 칸                  → paths 첫 마디에 글롭이 있으면 안 됨(예: "**", "*/x", "./**", ".**")
+        #   .trivyignore.yaml 모든 칸 paths            → 맨 앞 "./" 를 걷은 뒤, "/" 로 시작하거나 ".." 마디가 있으면 안 됨(보안 R2 11-18)
+        #   .trivyignore.yaml 모든 칸                  → paths 필수, id 에 와일드카드(* ?) 금지
+        #     단 vulnerabilities 는 paths 대신 purls(패키지 식별자, 글롭 금지)로 좁혀도 된다 — trivy 가 받는 꼴(연락실 R 11-18)
+        #   .trivyignore(옛 꼴)                       → ID 줄마다 exp:YYYY-MM-DD 필수, 오늘+90일 이내
+        #   레포 루트 trivy.yaml·trivy.yml             → 있으면 빨강. 이 스캔은 --config 를 주지 않으므로 trivy 가
+        #     그 파일을 스스로 읽고, 그 안의 skip-dirs·skip-files·ignorefile 로 위 검사를 통째로 피할 수 있다(보안 R 11-18).
+        #   misconfigurations 는 만료를 요구하지 않는다 — 레포별 영구 기준선(SEC-220)이라서다. 만료가 지난 항목은
+        #   이미 효과가 없으므로 경고만 한다(빨강 아님). 어기면 빨강. v1.0.3 부터 의존성 단계도 이 파일을 읽는다.
+        run: |
+          set -uo pipefail
+          cat > /tmp/ignore_form.py <<'IGNORE_FORM_EOF'
+          import datetime, os, re, sys
+          import yaml
+          MAX_DAYS = 90
+          GLOB = set("*?[{")
+          EXPIRING = ("vulnerabilities", "secrets")
+          today = datetime.datetime.now(datetime.timezone.utc).date()
+          if os.environ.get("IGNORE_FORM_TODAY"):  # 시험에서만 날짜를 고정한다
+              today = datetime.date.fromisoformat(os.environ["IGNORE_FORM_TODAY"])
+          limit = today + datetime.timedelta(days=MAX_DAYS)
+          bad = 0
+          def err(f, msg):
+              global bad
+              bad += 1
+              print(f"::error file={f}::{msg}")
+          def as_date(v):
+              if isinstance(v, datetime.datetime):
+                  return v.date()
+              if isinstance(v, datetime.date):
+                  return v
+              if isinstance(v, str):
+                  try:
+                      return datetime.date.fromisoformat(v.strip()[:10])
+                  except ValueError:
+                      return None
+              return None
+          for cfg in ("trivy.yaml", "trivy.yml"):
+              if os.path.lexists(cfg):
+                  err(cfg, f"레포 루트에 {cfg} 가 있다 — 공용 스캔의 trivy 가 이 설정을 스스로 읽어 검사를 피할 수 있다. 지우거나 다른 이름으로 옮긴다")
+          f = ".trivyignore.yaml"
+          n = 0
+          if os.path.isfile(f):
+              d = yaml.safe_load(open(f, encoding="utf-8")) or {}
+              if not isinstance(d, dict):
+                  err(f, "최상위가 사전(mapping)이 아니다")
+                  d = {}
+              for sec, v in d.items():
+                  if v is None:
+                      continue
+                  if not isinstance(v, list):
+                      err(f, f"{sec}: 목록이 아니다")
+                      continue
+                  for e in v:
+                      n += 1
+                      if not isinstance(e, dict):
+                          err(f, f"{sec}: 항목이 사전이 아니다: {e!r}")
+                          continue
+                      i = str(e.get("id", ""))
+                      if not i:
+                          err(f, f"{sec}: id 가 없다")
+                      if "*" in i or "?" in i:
+                          err(f, f"{sec} [{i}]: id 에 와일드카드를 쓰지 않는다 — 무시는 한 건씩")
+                      def strlist(v):
+                          return bool(v) and isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)
+                      p = e.get("paths")
+                      u = e.get("purls") if sec == "vulnerabilities" else None
+                      if u is not None:
+                          if not strlist(u):
+                              err(f, f"{sec} [{i}]: purls 가 비었거나 글자 목록이 아니다")
+                          else:
+                              for x in u:
+                                  if "*" in x:  # purl 의 '?' 는 qualifiers 시작이라 글롭으로 보지 않는다(연락실 R 11-18)
+                                      err(f, f"{sec} [{i}]: purls '{x}' 에 '*' 가 있다 — 패키지·판을 글자 그대로 적는다")
+                      if p is None and strlist(u):
+                          pass  # vulnerabilities: purls 로 좁혔다
+                      elif not strlist(p):
+                          err(f, f"{sec} [{i}]: paths 가 없다 — 어느 파일에서만 무시하는지 적는다" + (" (또는 purls)" if sec == "vulnerabilities" else ""))
+                      else:
+                          for x in p:
+                              raw = x.strip()
+                              x = raw
+                              while x.startswith("./"):
+                                  x = x[2:]
+                              segs = x.split("/")
+                              if x.startswith("/") or ".." in segs or not x:
+                                  err(f, f"{sec} [{i}]: paths '{raw}' 는 레포 안의 상대 경로가 아니다 — '/' 시작·'..' 마디를 쓰지 않는다")
+                              elif sec == "vulnerabilities" and GLOB & set(x):
+                                  err(f, f"{sec} [{i}]: paths '{raw}' 에 글롭이 있다 — 의존성 예외는 lock 파일 경로를 글자 그대로 적는다")
+                              elif GLOB & set(segs[0]):
+                                  err(f, f"{sec} [{i}]: paths '{raw}' 의 첫 마디에 글롭이 있다 — 디렉터리부터 글자 그대로 적는다")
+                      if sec in EXPIRING:
+                          if "expired_at" not in e:
+                              err(f, f"{sec} [{i}]: expired_at 이 없다 — 이 칸의 예외는 만료가 있어야 한다")
+                              continue
+                          x = as_date(e.get("expired_at"))
+                          if x is None:
+                              err(f, f"{sec} [{i}]: expired_at 을 날짜로 읽지 못했다: {e.get('expired_at')!r}")
+                          elif x > limit:
+                              err(f, f"{sec} [{i}]: expired_at {x} 이 {MAX_DAYS}일({limit}) 넘게 멀다")
+                          elif x < today:
+                              print(f"::warning file={f}::{sec} [{i}]: expired_at {x} 이 지났다 — 이미 효과가 없다, 줄을 지워라")
+          f2 = ".trivyignore"
+          m = 0
+          if os.path.isfile(f2):
+              for no, line in enumerate(open(f2, encoding="utf-8"), 1):
+                  t = line.split("#", 1)[0].strip()
+                  if not t:
+                      continue
+                  m += 1
+                  parts = t.split()
+                  i = parts[0]
+                  if "*" in i or "?" in i:
+                      err(f2, f"{no}행 [{i}]: id 에 와일드카드를 쓰지 않는다")
+                  ex = [q for q in parts[1:] if q.startswith("exp:")]
+                  if not ex:
+                      err(f2, f"{no}행 [{i}]: exp:YYYY-MM-DD 가 없다 — 옛 꼴도 줄마다 만료를 적는다")
+                      continue
+                  x = as_date(ex[0][4:])
+                  if x is None:
+                      err(f2, f"{no}행 [{i}]: exp 를 날짜로 읽지 못했다: {ex[0]!r}")
+                  elif x > limit:
+                      err(f2, f"{no}행 [{i}]: exp {x} 이 {MAX_DAYS}일({limit}) 넘게 멀다")
+                  elif x < today:
+                      print(f"::warning file={f2}::{no}행 [{i}]: exp {x} 이 지났다 — 이미 효과가 없다, 줄을 지워라")
+          print(f"기준선 꼴: .trivyignore.yaml 항목 {n}개 · .trivyignore 줄 {m}개 · 어긴 것 {bad}개 (오늘 {today}, 상한 {limit})")
+          sys.exit(1 if bad else 0)
+          IGNORE_FORM_EOF
+          python3 /tmp/ignore_form.py
 
       - name: kubeconform (스키마)
         id: kubeconform
@@ -497,10 +642,10 @@ jobs:
       # ── 집계 ────────────────────────────────────────────────────────────
       - name: 결과 집계
         env:
-          R: ${{ steps.gitleaks.outcome }}/${{ steps.trivyfs.outcome }}/${{ steps.trivyconf.outcome }}/${{ steps.trivydf.outcome }}/${{ steps.kubeconform.outcome }}/${{ steps.policy.outcome }}/${{ steps.sync.outcome }}
+          R: ${{ steps.gitleaks.outcome }}/${{ steps.trivyfs.outcome }}/${{ steps.trivyconf.outcome }}/${{ steps.trivydf.outcome }}/${{ steps.ignoreform.outcome }}/${{ steps.kubeconform.outcome }}/${{ steps.policy.outcome }}/${{ steps.sync.outcome }}
         run: |
           set -uo pipefail
-          names=(gitleaks "trivy(의존성)" "trivy(misconfig)" "trivy(Dockerfile)" kubeconform "정책게이트" "검사기사본")
+          names=(gitleaks "trivy(의존성)" "trivy(misconfig)" "trivy(Dockerfile)" "기준선꼴" kubeconform "정책게이트" "검사기사본")
           IFS=/ read -ra out <<< "$R"
           fail=0
           for i in "${!names[@]}"; do

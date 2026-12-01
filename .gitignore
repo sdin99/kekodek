@@ -23,6 +23,9 @@ Thumbs.db
 .env
 .env.*
 *.pfx
+*.p12
+*.jks
+*.keystore
 *.pem
 *.key
 *.ppk

@@ -268,6 +268,43 @@ public sealed class MobileAndDeckTests
         }
     }
 
+    [Fact]
+    public void ProductionSource_NeverUsesUnguardedOutboundCleartextHttpInMobileOrEngines()
+    {
+        var repoRoot = FindRepoRoot();
+        var mobileAndProxmoxDirs = new[]
+        {
+            Path.Combine(repoRoot, "src", "VDesk.UI.Mobile"),
+            Path.Combine(repoRoot, "src", "VDesk.App.Android"),
+            Path.Combine(repoRoot, "src", "VDesk.Engines.Proxmox")
+        };
+
+        foreach (var dir in mobileAndProxmoxDirs)
+        {
+            foreach (var csFile in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                if (csFile.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var fileName = Path.GetFileName(csFile);
+                if (string.Equals(fileName, "TailscaleDeckClient.cs", StringComparison.Ordinal))
+                {
+                    // TailscaleDeckClient is the single audited gate enforcing CGNAT (100.64.0.0/10, fd7a:115c:a1e0::/48) & loopback.
+                    continue;
+                }
+
+                var lines = File.ReadAllLines(csFile);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var code = lines[i].Split("//")[0];
+                    Assert.DoesNotContain("\"http://", code, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

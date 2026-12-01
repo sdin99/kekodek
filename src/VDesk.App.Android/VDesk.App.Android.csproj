@@ -8,6 +8,7 @@
     <ApplicationId>dev.kekodek.client</ApplicationId>
     <ApplicationDisplayVersion>$(AppVersion)</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Build lean fast-startup APK/AAB targeting modern ARM64 phones + x86_64 emulators/Chromebooks -->
     <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release'">android-arm64;android-x64</RuntimeIdentifiers>
