@@ -21,7 +21,7 @@ To ensure `Kekodek` remains safe for open-source distribution (`Apache-2.0`), re
 
 | Package | Pinned Version | SPDX License | Isolated Module | Replacement / Fallback Boundary |
 |---|---|---|---|---|
-| `Avalonia` / `Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` | `12.2.0` | `MIT` | `VDesk.UI.Shared`, `VDesk.App.Desktop` | Core Open-Source Avalonia packages only (`Avalonia Accelerate` commercial add-ons excluded) |
+| `Avalonia` / `Avalonia.Desktop` / `Avalonia.Android` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter` | `12.2.0` | `MIT` | `VDesk.UI.Shared`, `VDesk.App.Desktop`, `VDesk.App.Android` | Core Open-Source Avalonia packages only (`Avalonia Accelerate` commercial add-ons excluded) |
 | `CommunityToolkit.Mvvm` | `8.4.2` | `MIT` | `VDesk.UI.Shared` | .NET Foundation official MVVM toolkit |
 | `Microsoft.Extensions.DependencyInjection` | `11.0.0` | `MIT` | `VDesk.App.Desktop` | .NET runtime official DI container |
 | `System.Security.Cryptography.ProtectedData` | `11.0.0` | `MIT` | `VDesk.Infrastructure.Windows` | Isolated behind `IVaultService` |
@@ -36,3 +36,4 @@ To ensure `Kekodek` remains safe for open-source distribution (`Apache-2.0`), re
 
 - **Windows `mstscax.dll` (`MsRdpClient`)**: Invoked via standard COM/ActiveX registration present on Windows 10/11 hosts in `VDesk.Transports.Rdp.Windows`; no Microsoft binary is redistributed.
 - **UI Vector Glyphs & Linux Tux Emblem**: All UI vector icons (including the 4-pane window glyph) are original clean-room `PathGeometry` assets authored for this repository (no third-party trademarked logos redistributed). The Linux penguin emblem is inspired by the Linux Tux mascot by Larry Ewing (`lewing@isc.tamu.edu`).
+- **Noto Sans CJK KR (`src/VDesk.App.Android/Assets/Fonts/NotoSansCJKkr-Regular.otf`)**: Bundled in Android builds only for universal Korean, Japanese, Simplified Chinese, and Latin UI rendering; licensed under the **SIL Open Font License 1.1 (`OFL-1.1`)** (`src/VDesk.App.Android/Assets/Fonts/OFL.txt`).

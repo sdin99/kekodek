@@ -3,181 +3,438 @@
              xmlns:vm="using:VDesk.UI.Mobile.ViewModels"
              xmlns:dom="using:VDesk.Domain"
              xmlns:rem="using:VDesk.UI.Shared.Remote"
+             xmlns:ssh="using:VDesk.Transports.Ssh"
              x:Class="VDesk.UI.Mobile.Views.MobileShellView"
              x:DataType="vm:MobileShellViewModel"
-             Background="#0B0E15"
-             Foreground="#ECEFF5">
+             Background="{DynamicResource BrushShellBg}"
+             Foreground="{DynamicResource BrushFg}">
+
+  <UserControl.Resources>
+    <!-- Reusable Tailscale Deck Node Card (all 5 power actions + Terminal + Live Screen) -->
+    <DataTemplate x:Key="DeckNodeCardTemplate" x:DataType="rem:RemoteNodeSummaryDto">
+      <Border Classes="dash-card" BorderThickness="1" CornerRadius="10" Padding="11" Margin="0,0,0,7">
+        <StackPanel Spacing="7">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource BrushFg}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding DetailText}" FontSize="11"
+                         Foreground="{DynamicResource BrushMuted}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="{DynamicResource BrushPillOkBg}" CornerRadius="99" Padding="8,3"
+                    VerticalAlignment="Top">
+              <TextBlock Text="{Binding StateText}" FontSize="10.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource BrushPillOkFg}" />
+            </Border>
+          </Grid>
+
+          <WrapPanel Orientation="Horizontal">
+            <Button Classes="primary sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblDeckOpenScreen}"
+                    IsVisible="{Binding CanOpenScreen}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenDeckNodeScreenCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblDeckOpenTerm}"
+                    IsVisible="{Binding CanOpenTerminal}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenDeckNodeTerminalCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblStart}"
+                    IsVisible="{Binding IsManagedRuntime}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckStartNodeCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblShutdown}"
+                    IsVisible="{Binding IsManagedRuntime}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckShutdownNodeCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblRestart}"
+                    IsVisible="{Binding IsManagedRuntime}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckRestartNodeCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblSaveState}"
+                    IsVisible="{Binding IsManagedRuntime}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckSaveStateNodeCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="danger-subtle sm" Margin="0,0,6,5"
+                    Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblForceOff}"
+                    IsVisible="{Binding IsManagedRuntime}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckForceOffNodeCommand}"
+                    CommandParameter="{Binding}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <!-- Reusable Standalone Connection Card (Connect, 1-Tap SFTP, Edit & Security Policy, Pin, Delete) -->
+    <DataTemplate x:Key="ConnCardTemplate" x:DataType="vm:MobileConnItemViewModel">
+      <Border Classes="dash-card" BorderThickness="1" CornerRadius="10" Padding="11" Margin="0,0,0,7">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <StackPanel Grid.Column="0" Spacing="3">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource BrushFg}" VerticalAlignment="Center" />
+                <Border Background="{DynamicResource BrushPillMutedBg}" CornerRadius="5" Padding="6,1.5"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding ProtocolBadge}" FontSize="10" FontWeight="Bold"
+                             Foreground="{DynamicResource BrushPrimary}" />
+                </Border>
+                <Border Background="{DynamicResource BrushPillOkBg}" CornerRadius="5" Padding="6,1.5"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding SecurityBadge}" FontSize="10" FontWeight="Medium"
+                             Foreground="{DynamicResource BrushPillOkFg}" />
+                </Border>
+              </StackPanel>
+              <TextBlock Text="{Binding HostSummary}" FontSize="11.5"
+                         Foreground="{DynamicResource BrushMuted}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <Button Grid.Column="1" Classes="ghost sm" Content="{Binding PinGlyph}" FontSize="13"
+                    VerticalAlignment="Top"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).TogglePinConnectionCommand}"
+                    CommandParameter="{Binding}" />
+          </Grid>
+
+          <WrapPanel Orientation="Horizontal">
+            <Button Classes="primary sm" Margin="0,0,6,4" Content="{Binding LblConnect}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ConnectConnItemCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblOpenSftp}"
+                    IsVisible="{Binding CanQuickOpenSftp}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenSftpForConnItemCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblEdit}"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenEditConnItemCommand}"
+                    CommandParameter="{Binding}" />
+            <Button Classes="danger-subtle sm" Margin="0,0,0,4" Content="×"
+                    Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteConnItemCommand}"
+                    CommandParameter="{Binding}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
 
   <Grid RowDefinitions="Auto,*,Auto">
 
-    <!-- 1. Compact Mobile Top Header (with Kekodek ×_> squircle badge) -->
-    <Border Grid.Row="0" Background="#10141E" BorderBrush="#22293A" BorderThickness="0,0,0,1" Padding="14,10">
+    <!-- 1. SafeArea-Aware Compact Mobile Top Header -->
+    <Border x:Name="TopHeaderBorder" Grid.Row="0"
+            Background="{DynamicResource BrushIslandBg}"
+            BorderBrush="{DynamicResource BrushHairline}"
+            BorderThickness="0,0,0,1"
+            Padding="14,10">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-        <Border Grid.Column="0" Width="28" Height="28" CornerRadius="8" Background="#4F74F3">
-          <TextBlock Text="×_&gt;" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"
+        <Border Grid.Column="0" Width="30" Height="30" CornerRadius="9"
+                Background="{DynamicResource BrushPrimary}" VerticalAlignment="Center">
+          <TextBlock Text="×_&gt;" FontSize="11.5" FontWeight="Bold" Foreground="#FFFFFF"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <TextBlock Text="Kekodek" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" />
-          <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="#8A94A8"
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+          <TextBlock Text="Kekodek" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource BrushFg}" />
+          <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource BrushMuted}"
                      TextTrimming="CharacterEllipsis" />
         </StackPanel>
-        <Button Grid.Column="2"
+        <Button Grid.Column="2" Classes="primary"
                 Content="{Binding LblNewConnection}"
                 Command="{Binding OpenNewConnectionModalCommand}"
-                Background="#4F74F3" Foreground="#FFFFFF"
-                CornerRadius="8" Padding="10,6" FontSize="12" FontWeight="SemiBold" />
+                VerticalAlignment="Center" />
       </Grid>
     </Border>
 
-    <!-- 2. Main Mobile Viewport -->
+    <!-- 2. Main Mobile Workbench Viewport -->
     <Grid Grid.Row="1">
 
-      <!-- TAB 0: Tailscale Desktop Companion Deck -->
-      <ScrollViewer IsVisible="{Binding IsTabDeck}" Padding="14">
+      <!-- ==================== TAB 0: Tailscale Desktop Companion Deck ==================== -->
+      <ScrollViewer IsVisible="{Binding IsTabDeck}" Padding="12">
         <StackPanel Spacing="12">
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14">
+          <!-- Connection & Quick Host Actions Card -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
             <StackPanel Spacing="10">
-              <TextBlock Text="{Binding LblDeckTitle}" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" />
-              <TextBlock Text="{Binding LblDeckSubtitle}" FontSize="12" Foreground="#8A94A8" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding LblDeckTitle}" FontSize="15.5" FontWeight="Bold" />
+              <TextBlock Text="{Binding LblDeckSubtitle}" FontSize="11.5"
+                         Foreground="{DynamicResource BrushMuted}" TextWrapping="Wrap" />
 
-              <TextBox Text="{Binding DeckEndpoint}" PlaceholderText="{Binding LblDeckHostHint}" />
+              <TextBox Classes="clean" Text="{Binding DeckEndpoint}" PlaceholderText="{Binding LblDeckHostHint}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Grid.Column="0" Text="{Binding DeckPin}" PasswordChar="●"
+                <TextBox Grid.Column="0" Classes="clean" Text="{Binding DeckPin}" PasswordChar="●"
                          PlaceholderText="{Binding LblDeckPinHint}" />
-                <Button Grid.Column="1" Content="{Binding LblDeckConnect}"
-                        Command="{Binding ConnectDeckCommand}"
-                        Background="#4F74F3" Foreground="#FFFFFF" CornerRadius="8" Padding="14,8" />
+                <Button Grid.Column="1" Classes="primary" Content="{Binding LblDeckConnect}"
+                        Command="{Binding ConnectDeckCommand}" />
               </Grid>
 
-              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDeckConnected}">
-                <Button Content="{Binding LblDeckHostShell}" Command="{Binding OpenDeckHostShellCommand}"
-                        Background="#1D2538" Foreground="#60DAFF" CornerRadius="8" Padding="12,7" FontSize="12" />
-                <Button Content="{Binding LblRefresh}" Command="{Binding RefreshDeckStateCommand}"
-                        Background="#1A2030" Foreground="#ECEFF5" CornerRadius="8" Padding="12,7" FontSize="12" />
-                <Button Content="{Binding LblDeckDisconnect}" Command="{Binding DisconnectDeckCommand}"
-                        Background="#2A1820" Foreground="#F87171" CornerRadius="8" Padding="12,7" FontSize="12" />
-              </StackPanel>
+              <WrapPanel Orientation="Horizontal" IsVisible="{Binding IsDeckConnected}">
+                <Button Classes="primary sm" Margin="0,0,6,6"
+                        Content="{Binding LblDeckHostShell}" Command="{Binding OpenDeckHostShellCommand}" />
+                <Button Classes="danger-subtle sm" Margin="0,0,6,6"
+                        Content="{Binding LblBatchStop}" Command="{Binding DeckBatchStopCommand}"
+                        IsVisible="{Binding DeckHasBatchStopTargets}" />
+                <Button Classes="subtle sm" Margin="0,0,6,6"
+                        Content="{Binding LblRefresh}" Command="{Binding RefreshDeckStateCommand}" />
+                <Button Classes="danger-subtle sm" Margin="0,0,6,6"
+                        Content="{Binding LblDeckDisconnect}" Command="{Binding DisconnectDeckCommand}" />
+                <CheckBox Content="{Binding LblRunningOnly}" IsChecked="{Binding DeckOnlyRunning}"
+                          FontSize="11.5" Margin="4,0,0,4" VerticalAlignment="Center" />
+              </WrapPanel>
             </StackPanel>
           </Border>
 
-          <!-- Connected Desktop Host Telemetry + Node Cards -->
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14"
+          <!-- Live Host Telemetry Card -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14"
                   IsVisible="{Binding IsDeckConnected}">
             <StackPanel Spacing="8">
-              <TextBlock Text="{Binding DeckHostName}" FontSize="14" FontWeight="Bold" Foreground="#60DAFF" />
-              <TextBlock Text="{Binding DeckCpuSummary}" FontSize="12" Foreground="#CBD5E1" />
-              <TextBlock Text="{Binding DeckRamSummary}" FontSize="12" Foreground="#CBD5E1" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding DeckHostName}" FontSize="14" FontWeight="Bold"
+                           Foreground="{DynamicResource BrushPrimary}" />
+                <TextBlock Grid.Column="1" Text="{Binding DeckCpuHealth}" FontSize="11"
+                           Foreground="{DynamicResource BrushPillOkFg}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Text="{Binding DeckCpuSummary}" FontSize="12" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding DeckRamSummary}" FontSize="12" />
+                <TextBlock Grid.Column="1" Text="{Binding DeckRamHealth}" FontSize="11"
+                           Foreground="{DynamicResource BrushMuted}" />
+              </Grid>
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding DeckRamPercent}" Height="6" CornerRadius="3" />
             </StackPanel>
           </Border>
 
-          <ItemsControl ItemsSource="{Binding DeckNodes}" IsVisible="{Binding IsDeckConnected}">
+          <!-- Hierarchical 2-Level Deck Folders -->
+          <ItemsControl ItemsSource="{Binding DeckFolders}" IsVisible="{Binding IsDeckConnected}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="rem:RemoteNodeSummaryDto">
-                <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="10"
-                        Padding="12" Margin="0,0,0,8">
+              <DataTemplate x:DataType="vm:MobileDeckFolderViewModel">
+                <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                        BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,10">
                   <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Grid.Column="0">
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" />
-                        <TextBlock Text="{Binding DetailText}" FontSize="11" Foreground="#8A94A8" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="1" Text="{Binding StateText}" FontSize="11" Foreground="#4ADE80"
-                                 VerticalAlignment="Center" />
-                    </Grid>
-                    <WrapPanel Orientation="Horizontal">
-                      <Button Content="Terminal" Margin="0,0,6,6" Padding="10,5" FontSize="11.5" CornerRadius="6"
-                              Background="#1D2538" Foreground="#FFFFFF"
-                              IsVisible="{Binding CanOpenTerminal}"
-                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenDeckNodeTerminalCommand}"
-                              CommandParameter="{Binding}" />
-                      <Button Content="Screen" Margin="0,0,6,6" Padding="10,5" FontSize="11.5" CornerRadius="6"
-                              Background="#4F74F3" Foreground="#FFFFFF"
-                              IsVisible="{Binding CanOpenScreen}"
-                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenDeckNodeScreenCommand}"
-                              CommandParameter="{Binding}" />
-                      <Button Content="Start" Margin="0,0,6,6" Padding="10,5" FontSize="11.5" CornerRadius="6"
-                              Background="#192A20" Foreground="#4ADE80"
-                              IsVisible="{Binding IsManagedRuntime}"
-                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckStartNodeCommand}"
-                              CommandParameter="{Binding}" />
-                      <Button Content="Stop" Margin="0,0,6,6" Padding="10,5" FontSize="11.5" CornerRadius="6"
-                              Background="#2A1820" Foreground="#F87171"
-                              IsVisible="{Binding IsManagedRuntime}"
-                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeckShutdownNodeCommand}"
-                              CommandParameter="{Binding}" />
-                    </WrapPanel>
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Padding="4,4" Command="{Binding ToggleExpandedCommand}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0" Text="{Binding ExpandGlyph}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource BrushFg}" VerticalAlignment="Center" />
+                        <Border Grid.Column="2" Background="{DynamicResource BrushPillMutedBg}" CornerRadius="99" Padding="7,2">
+                          <TextBlock Text="{Binding CountBadge}" FontSize="10.5" Foreground="{DynamicResource BrushMuted}" />
+                        </Border>
+                      </Grid>
+                    </Button>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
+                      <ItemsControl ItemsSource="{Binding Items}"
+                                    ItemTemplate="{StaticResource DeckNodeCardTemplate}" />
+
+                      <ItemsControl ItemsSource="{Binding SubFolders}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:MobileDeckFolderViewModel">
+                            <Border Background="{DynamicResource BrushRecessedBg}"
+                                    BorderBrush="{DynamicResource BrushHairline}"
+                                    BorderThickness="1" CornerRadius="9" Padding="10" Margin="6,0,0,6">
+                              <StackPanel Spacing="6">
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        Padding="2,2" Command="{Binding ToggleExpandedCommand}">
+                                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                    <TextBlock Grid.Column="0" Text="{Binding ExpandGlyph}" FontSize="11" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BrushFg}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding CountBadge}" FontSize="10.5"
+                                               Foreground="{DynamicResource BrushMuted}" />
+                                  </Grid>
+                                </Button>
+                                <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
+                                              ItemTemplate="{StaticResource DeckNodeCardTemplate}" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
                   </StackPanel>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+
+          <!-- Ungrouped Deck Nodes -->
+          <ItemsControl ItemsSource="{Binding DeckNodes}"
+                        IsVisible="{Binding IsDeckConnected}"
+                        ItemTemplate="{StaticResource DeckNodeCardTemplate}" />
         </StackPanel>
       </ScrollViewer>
 
-      <!-- TAB 1: Standalone Direct Hosts & Proxmox VE -->
-      <ScrollViewer IsVisible="{Binding IsTabDirect}" Padding="14">
+      <!-- ==================== TAB 1: Connections Tree, Folders & Proxmox VE ==================== -->
+      <ScrollViewer IsVisible="{Binding IsTabDirect}" Padding="12">
         <StackPanel Spacing="12">
-          <TextBox Text="{Binding SearchQuery}" PlaceholderText="{Binding LblSearchHint}" />
-
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="16"
-                  IsVisible="{Binding HasNoConnections}">
-            <TextBlock Text="{Binding LblEmptyConnections}" FontSize="12.5" Foreground="#8A94A8" TextWrapping="Wrap" />
+          <!-- Search & Tree Action Toolbar -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBox Classes="clean" Text="{Binding SearchQuery}" PlaceholderText="{Binding LblSearchHint}" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Classes="subtle sm" Margin="0,0,6,4"
+                        Content="{Binding LblNewFolderBtn}"
+                        Command="{Binding OpenFolderModalCommand}" />
+                <Button Classes="subtle sm" Margin="0,0,6,4"
+                        Content="{Binding LblImportSshConfig}"
+                        Command="{Binding ImportSshConfigViaPickerCommand}" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
 
-          <ItemsControl ItemsSource="{Binding DirectConnections}">
+          <!-- Pinned & Recent Quick Launch Strip -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="12"
+                  IsVisible="{Binding HasQuickLaunch}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding LblQuickLaunch}" FontSize="12" FontWeight="Bold"
+                         Foreground="{DynamicResource BrushMuted}" />
+              <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding QuickLaunchConnections}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MobileConnItemViewModel">
+                      <Button Classes="subtle sm"
+                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ConnectConnItemCommand}"
+                              CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <TextBlock Text="{Binding PinGlyph}" Foreground="{DynamicResource BrushPrimary}" />
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding ProtocolBadge}" FontSize="10"
+                                     Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </Border>
+
+          <!-- Empty State -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="16"
+                  IsVisible="{Binding HasNoConnections}">
+            <TextBlock Text="{Binding LblEmptyConnections}" FontSize="12.5"
+                       Foreground="{DynamicResource BrushMuted}" TextWrapping="Wrap" />
+          </Border>
+
+          <!-- 2-Level Collapsible Workspace Folders -->
+          <ItemsControl ItemsSource="{Binding FolderGroups}" IsVisible="{Binding HasFolderGroups}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="dom:ConnectionNode">
-                <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="10"
-                        Padding="12" Margin="0,0,0,8">
-                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" />
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="{Binding Transport}" FontSize="11" Foreground="#60DAFF" />
-                        <TextBlock Text="{Binding Host}" FontSize="11" Foreground="#8A94A8" />
-                        <TextBlock Text="{Binding Port}" FontSize="11" Foreground="#8A94A8" />
-                      </StackPanel>
+              <DataTemplate x:DataType="vm:MobileFolderGroupViewModel">
+                <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                        BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <Button Grid.Column="0" Classes="ghost" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" Padding="4,4"
+                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ToggleFolderExpandedCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7">
+                          <TextBlock Grid.Column="0" Text="{Binding ExpandGlyph}" FontSize="12" VerticalAlignment="Center" />
+                          <PathIcon Grid.Column="1" Data="{StaticResource IconFolder}" Width="14" Height="14"
+                                    Foreground="{DynamicResource BrushPrimary}" />
+                          <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
+                                     Foreground="{DynamicResource BrushFg}" VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" />
+                          <Border Grid.Column="3" Background="{DynamicResource BrushPillMutedBg}" CornerRadius="99" Padding="7,2">
+                            <TextBlock Text="{Binding CountBadge}" FontSize="10.5" Foreground="{DynamicResource BrushMuted}" />
+                          </Border>
+                        </Grid>
+                      </Button>
+                      <Button Grid.Column="1" Classes="danger-subtle sm" Content="×"
+                              Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteFolderCommand}"
+                              CommandParameter="{Binding}" />
+                    </Grid>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
+                      <ItemsControl ItemsSource="{Binding Items}"
+                                    ItemTemplate="{StaticResource ConnCardTemplate}" />
+
+                      <ItemsControl ItemsSource="{Binding SubFolders}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:MobileFolderGroupViewModel">
+                            <Border Background="{DynamicResource BrushRecessedBg}"
+                                    BorderBrush="{DynamicResource BrushHairline}"
+                                    BorderThickness="1" CornerRadius="10" Padding="10" Margin="6,0,0,6">
+                              <StackPanel Spacing="7">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <Button Grid.Column="0" Classes="ghost" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" Padding="3,3"
+                                          Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ToggleFolderExpandedCommand}"
+                                          CommandParameter="{Binding}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                      <TextBlock Grid.Column="0" Text="{Binding ExpandGlyph}" FontSize="11" />
+                                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                 Foreground="{DynamicResource BrushFg}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding CountBadge}" FontSize="10.5"
+                                                 Foreground="{DynamicResource BrushMuted}" />
+                                    </Grid>
+                                  </Button>
+                                  <Button Grid.Column="1" Classes="danger-subtle sm" Content="×"
+                                          Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteFolderCommand}"
+                                          CommandParameter="{Binding}" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}"
+                                              ItemTemplate="{StaticResource ConnCardTemplate}" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
                     </StackPanel>
-                    <Button Grid.Column="1" Content="Connect" Padding="12,6" FontSize="12" CornerRadius="7"
-                            Background="#4F74F3" Foreground="#FFFFFF" VerticalAlignment="Center"
-                            Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ConnectDirectNodeCommand}"
-                            CommandParameter="{Binding}" />
-                    <Button Grid.Column="2" Content="×" Padding="9,6" FontSize="12" CornerRadius="7"
-                            Background="#1C2232" Foreground="#94A3B8" VerticalAlignment="Center"
-                            Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteConnectionCommand}"
-                            CommandParameter="{Binding}" />
-                  </Grid>
+                  </StackPanel>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <!-- Proxmox VE Quick Section -->
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14">
+          <!-- Ungrouped Direct Connections -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="12"
+                  IsVisible="{Binding HasUngroupedConnections}">
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Text="Proxmox VE" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" />
-                <Button Grid.Column="1" Content="{Binding LblRefresh}" Command="{Binding RefreshProxmoxCommand}"
-                        Padding="10,4" FontSize="11" CornerRadius="6" Background="#1A2030" Foreground="#ECEFF5" />
+              <TextBlock Text="{Binding LblUngroupedSection}" FontSize="12.5" FontWeight="Bold"
+                         Foreground="{DynamicResource BrushMuted}" IsVisible="{Binding HasFolderGroups}" />
+              <ItemsControl ItemsSource="{Binding UngroupedConnections}"
+                            ItemTemplate="{StaticResource ConnCardTemplate}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Proxmox VE Full Management Card (Clusters, 5-Action VM/LXC Control & Snapshots) -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBlock Grid.Column="0" Text="{Binding LblPveSection}" FontSize="13.5" FontWeight="Bold"
+                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="subtle sm" Content="+ PVE"
+                        Command="{Binding TogglePveAddFormCommand}" />
+                <Button Grid.Column="2" Classes="subtle sm" Content="{Binding LblRefresh}"
+                        Command="{Binding RefreshProxmoxCommand}" />
               </Grid>
 
-              <ItemsControl ItemsSource="{Binding ProxmoxResources}">
+              <!-- Linked Proxmox Clusters -->
+              <ItemsControl ItemsSource="{Binding ProxmoxClusters}" IsVisible="{Binding HasProxmoxClusters}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="dom:ComputeResource">
-                    <Border Background="#0E121B" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                        <StackPanel Grid.Column="0">
-                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
-                          <TextBlock Text="{Binding State}" FontSize="11" Foreground="#4ADE80" />
+                  <DataTemplate x:DataType="dom:ProxmoxClusterConfig">
+                    <Border Background="{DynamicResource BrushSubtleBg}" BorderBrush="{DynamicResource BrushHairline}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="1">
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding BaseUrl}" FontSize="11" Foreground="{DynamicResource BrushMuted}"
+                                     TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="Start" Padding="9,4" FontSize="11" CornerRadius="6"
-                                Background="#192A20" Foreground="#4ADE80"
-                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).StartProxmoxResourceCommand}"
-                                CommandParameter="{Binding}" />
-                        <Button Grid.Column="2" Content="Stop" Padding="9,4" FontSize="11" CornerRadius="6"
-                                Background="#2A1820" Foreground="#F87171"
-                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ShutdownProxmoxResourceCommand}"
+                        <Button Grid.Column="1" Classes="danger-subtle sm" Content="×"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteProxmoxClusterCommand}"
                                 CommandParameter="{Binding}" />
                       </Grid>
                     </Border>
@@ -185,26 +442,80 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <TextBox Text="{Binding NewPveName}" PlaceholderText="Cluster Label (e.g. Homelab-PVE)" />
-              <TextBox Text="{Binding NewPveUrl}" PlaceholderText="https://192.168.0.100:8006" />
-              <TextBox Text="{Binding NewPveTokenId}" PlaceholderText="root@pam!kekodek" />
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox Grid.Column="0" Text="{Binding NewPveTokenSecret}" PasswordChar="●"
-                         PlaceholderText="API Token Secret (UUID)" />
-                <Button Grid.Column="1" Content="+ PVE" Command="{Binding AddProxmoxClusterCommand}"
-                        Background="#1D2538" Foreground="#60DAFF" CornerRadius="8" Padding="12,7" />
-              </Grid>
+              <!-- Proxmox VM & LXC Cards -->
+              <ItemsControl ItemsSource="{Binding ProxmoxResourceItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MobilePveResourceItemViewModel">
+                    <Border Classes="dash-card" BorderThickness="1" CornerRadius="10" Padding="11" Margin="0,0,0,7">
+                      <StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                          <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding DetailText}" FontSize="11"
+                                       Foreground="{DynamicResource BrushMuted}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <Border Grid.Column="1" Background="{DynamicResource BrushPillOkBg}" CornerRadius="99"
+                                  Padding="8,2.5" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding StateText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushPillOkFg}" />
+                          </Border>
+                        </Grid>
+
+                        <WrapPanel Orientation="Horizontal">
+                          <Button Classes="primary sm" Margin="0,0,6,4" Content="SSH"
+                                  IsVisible="{Binding CanQuickSsh}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ConnectProxmoxGuestSshCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblStart}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).StartProxmoxResourceCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblShutdown}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ShutdownProxmoxResourceCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblRestart}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).RestartProxmoxResourceCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="subtle sm" Margin="0,0,6,4" Content="{Binding LblSaveState}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).SaveStateProxmoxResourceCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="danger-subtle sm" Margin="0,0,6,4" Content="{Binding LblForceOff}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).ForceOffProxmoxResourceCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                          <Button Classes="subtle sm" Margin="0,0,0,4" Content="{Binding LblSnapshots}"
+                                  Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).OpenProxmoxSnapshotsCommand}"
+                                  CommandParameter="{Binding Resource}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- Collapsible Add Proxmox Cluster Onboarding Form -->
+              <StackPanel Spacing="8" IsVisible="{Binding IsPveAddFormOpen}">
+                <TextBox Classes="clean" Text="{Binding NewPveName}" PlaceholderText="{Binding LblPveAliasHint}" />
+                <TextBox Classes="clean" Text="{Binding NewPveUrl}" PlaceholderText="{Binding LblPveUrlHint}" />
+                <TextBox Classes="clean" Text="{Binding NewPveTokenId}" PlaceholderText="{Binding LblPveTokenIdHint}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Classes="clean" Text="{Binding NewPveTokenSecret}" PasswordChar="●"
+                           PlaceholderText="{Binding LblPveTokenSecretHint}" />
+                  <Button Grid.Column="1" Classes="primary" Content="{Binding LblPveConnectBtn}"
+                          Command="{Binding AddProxmoxClusterCommand}" />
+                </Grid>
+              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>
       </ScrollViewer>
 
-      <!-- TAB 2: Active Live Sessions (SSH Terminal / SFTP / FTPS / VNC / Deck Screen) -->
-      <Grid IsVisible="{Binding IsTabSessions}" RowDefinitions="Auto,*">
-        <Border Grid.Row="0" Background="#10141E" BorderBrush="#22293A" BorderThickness="0,0,0,1" Padding="8,6"
+      <!-- ==================== TAB 2: Active Live Sessions & Multi-View Split ==================== -->
+      <Grid IsVisible="{Binding IsTabSessions}" RowDefinitions="Auto,Auto,*">
+        <!-- Session Tab Strip + Duplicate / Split View / Reconnect Controls -->
+        <Border Grid.Row="0" Background="{DynamicResource BrushIslandBg}"
+                BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="8,6"
                 IsVisible="{Binding HasActiveSession}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="6">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding OpenSessions}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -213,87 +524,152 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MobileSessionItem">
-                    <Button Content="{Binding Title}" Padding="10,5" FontSize="11.5" CornerRadius="7"
-                            Background="#1C2334" Foreground="#FFFFFF"
-                            Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).SelectSessionCommand}"
-                            CommandParameter="{Binding}" />
+                    <Border Background="{Binding PillBackground}" BorderBrush="{DynamicResource BrushHairline}"
+                            BorderThickness="1" CornerRadius="8" Padding="4,2">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="ghost sm" Content="{Binding Title}" Padding="6,3"
+                                Foreground="{DynamicResource BrushFg}" FontWeight="SemiBold"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).SelectSessionCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Classes="tab-close" Content="×" FontSize="11"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).CloseSessionItemCommand}"
+                                CommandParameter="{Binding}" />
+                      </StackPanel>
+                    </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <Button Grid.Column="1" Content="{Binding LblCloseSession}"
-                    Command="{Binding CloseActiveSessionCommand}"
-                    Background="#2A1820" Foreground="#F87171" Padding="10,5" FontSize="11.5" CornerRadius="7" />
-          </Grid>
+
+            <WrapPanel Orientation="Horizontal">
+              <Button Classes="subtle sm" Margin="0,0,6,2"
+                      Content="{Binding LblSplitView}"
+                      Command="{Binding ToggleSplitViewCommand}" />
+              <Button Classes="subtle sm" Margin="0,0,6,2"
+                      Content="{Binding LblDuplicateTab}"
+                      Command="{Binding DuplicateActiveSessionCommand}" />
+              <Button Classes="subtle sm" Margin="0,0,6,2"
+                      Content="{Binding LblReconnect}"
+                      Command="{Binding ReconnectActiveSessionCommand}" />
+              <Button Classes="danger-subtle sm" Margin="0,0,0,2"
+                      Content="{Binding LblCloseSession}"
+                      Command="{Binding CloseActiveSessionCommand}" />
+            </WrapPanel>
+          </StackPanel>
         </Border>
 
-        <Border Grid.Row="1" Padding="20" IsVisible="{Binding HasNoSessions}">
-          <TextBlock Text="{Binding LblEmptySessions}" FontSize="13" Foreground="#8A94A8"
+        <!-- Interactive Login -> Save to Vault Auto-Offer Banner -->
+        <Border Grid.Row="1" Background="{DynamicResource BrushSelectedBg}"
+                BorderBrush="{DynamicResource BrushSelectedBorder}" BorderThickness="0,0,0,1"
+                Padding="10,7" IsVisible="{Binding HasPendingVaultOffer}">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding PendingVaultOfferText}" FontSize="11.5" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary sm" Content="{Binding LblVaultOfferSave}"
+                      Command="{Binding AcceptVaultOfferCommand}" />
+              <Button Classes="subtle sm" Content="{Binding LblVaultOfferDismiss}"
+                      Command="{Binding DismissVaultOfferCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Empty Sessions Placeholder -->
+        <Border Grid.Row="2" Padding="24" IsVisible="{Binding HasNoSessions}">
+          <TextBlock Text="{Binding LblEmptySessions}" FontSize="13"
+                     Foreground="{DynamicResource BrushMuted}"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
         </Border>
 
-        <ContentControl Grid.Row="1"
-                        IsVisible="{Binding HasActiveSession}"
-                        Content="{Binding ActiveSession.Handle.View}" />
+        <!-- Single / Multi-Session Split Viewport (Zero Visual Re-Parenting!) -->
+        <Grid x:Name="SessionViewportGrid" Grid.Row="2" IsVisible="{Binding HasActiveSession}">
+          <Border x:Name="PrimaryPaneBorder">
+            <ContentControl Content="{Binding ActiveSession.Handle.View}" />
+          </Border>
+
+          <Border x:Name="SplitDividerBorder"
+                  Background="{DynamicResource BrushHairline}"
+                  IsVisible="{Binding ShowSplitSessions}" />
+
+          <Grid x:Name="SecondaryPaneBorder" RowDefinitions="Auto,*"
+                IsVisible="{Binding ShowSplitSessions}">
+            <Border Grid.Row="0" Background="{DynamicResource BrushIslandBg}"
+                    BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="8,4">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="{Binding LblSplitSecondHint}" FontSize="11"
+                           Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding OpenSessions}"
+                          SelectedItem="{Binding SecondarySession}"
+                          HorizontalAlignment="Stretch" />
+              </Grid>
+            </Border>
+            <ContentControl Grid.Row="1" Content="{Binding EffectiveSecondaryView}" />
+          </Grid>
+        </Grid>
       </Grid>
 
-      <!-- TAB 3: Hardware Keystore Secret Vault & Language Settings -->
-      <ScrollViewer IsVisible="{Binding IsTabVault}" Padding="14">
+      <!-- ==================== TAB 3: Hardware Keystore Secret Vault ==================== -->
+      <ScrollViewer IsVisible="{Binding IsTabVault}" Padding="12">
         <StackPanel Spacing="12">
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding LblLanguageSection}" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" />
-              <ComboBox SelectedIndex="{Binding SelectedLanguageIndex}" HorizontalAlignment="Stretch">
-                <ComboBoxItem Content="System Auto" />
-                <ComboBoxItem Content="한국어 (Korean)" />
-                <ComboBoxItem Content="English" />
-                <ComboBoxItem Content="日本語 (Japanese)" />
-                <ComboBoxItem Content="简体中文 (Chinese)" />
-              </ComboBox>
-            </StackPanel>
-          </Border>
-
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14">
-            <StackPanel Spacing="10">
-              <TextBlock Text="{Binding LblMasterLock}" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" />
-              <TextBlock Text="{Binding LblVaultTitle}" FontSize="11.5" Foreground="#8A94A8" TextWrapping="Wrap" />
-              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                <TextBox Grid.Column="0" Text="{Binding MasterPasswordInput}" PasswordChar="●"
-                         PlaceholderText="{Binding LblMasterHint}" />
-                <Button Grid.Column="1" Content="{Binding LblEnableOrUnlock}"
-                        Command="{Binding EnableOrUnlockMasterCommand}"
-                        Background="#4F74F3" Foreground="#FFFFFF" CornerRadius="8" Padding="10,7" FontSize="11.5" />
-                <Button Grid.Column="2" Content="{Binding LblLockNow}"
+          <!-- Master Password Card -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="9">
+              <TextBlock Text="{Binding LblMasterLock}" FontSize="14.5" FontWeight="Bold" />
+              <TextBlock Text="{Binding LblVaultTitle}" FontSize="11.5"
+                         Foreground="{DynamicResource BrushMuted}" TextWrapping="Wrap" />
+              <TextBox Classes="clean" Text="{Binding MasterPasswordInput}" PasswordChar="●"
+                       PlaceholderText="{Binding LblMasterHint}" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Classes="primary sm" Margin="0,0,6,4"
+                        Content="{Binding LblEnableOrUnlock}"
+                        Command="{Binding EnableOrUnlockMasterCommand}" />
+                <Button Classes="subtle sm" Margin="0,0,6,4"
+                        Content="{Binding LblLockNow}"
                         Command="{Binding LockVaultNowCommand}"
-                        IsVisible="{Binding HasMasterPassword}"
-                        Background="#2A1820" Foreground="#F87171" CornerRadius="8" Padding="10,7" FontSize="11.5" />
-              </Grid>
+                        IsVisible="{Binding HasMasterPassword}" />
+                <Button Classes="danger-subtle sm" Margin="0,0,0,4"
+                        Content="{Binding LblDisableMaster}"
+                        Command="{Binding DisableMasterPasswordCommand}"
+                        IsVisible="{Binding HasMasterPassword}" />
+              </WrapPanel>
             </StackPanel>
           </Border>
 
-          <Border Background="#131826" BorderBrush="#22293A" BorderThickness="1" CornerRadius="12" Padding="14">
-            <StackPanel Spacing="8">
-              <TextBlock Text="Secret Vault (AES-256-GCM)" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" />
-              <TextBox Text="{Binding NewCredLabel}" PlaceholderText="Credential Label (e.g. Prod-SSH-Key)" />
-              <ComboBox ItemsSource="{Binding CredentialKindOptions}" SelectedIndex="{Binding NewCredKindIndex}"
+          <!-- Add & Manage Encrypted Credentials Card -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="9">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="{Binding LblVaultAddSection}" FontSize="14.5" FontWeight="Bold"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="subtle sm" Content="{Binding LblImportPemBtn}"
+                        Command="{Binding ImportVaultPemFileCommand}" />
+              </Grid>
+
+              <TextBox Classes="clean" Text="{Binding NewCredLabel}" PlaceholderText="{Binding LblCredLabelHint}" />
+              <ComboBox ItemsSource="{Binding CredentialKindLabels}" SelectedIndex="{Binding NewCredKindIndex}"
                         HorizontalAlignment="Stretch" />
-              <TextBox Text="{Binding NewCredUsername}" PlaceholderText="Username (optional)" />
-              <TextBox Text="{Binding NewCredSecret}" PasswordChar="●"
-                       PlaceholderText="Password, Token, or OpenSSH Private Key PEM" />
-              <Button Content="{Binding LblSave}" Command="{Binding AddVaultCredentialCommand}"
-                      Background="#4F74F3" Foreground="#FFFFFF" CornerRadius="8" Padding="14,8" />
+              <TextBox Classes="clean" Text="{Binding NewCredUsername}" PlaceholderText="{Binding LblCredUserHint}" />
+              <TextBox Classes="clean" Text="{Binding NewCredSecret}" PasswordChar="●"
+                       PlaceholderText="{Binding LblCredSecretHint}" />
+              <Button Classes="primary" Content="{Binding LblSave}"
+                      Command="{Binding AddVaultCredentialCommand}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
 
               <ItemsControl ItemsSource="{Binding Credentials}" Margin="0,6,0,0">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="dom:CredentialMetadata">
-                    <Border Background="#0E121B" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0">
-                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
-                          <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="#60DAFF" />
+                    <Border Background="{DynamicResource BrushSubtleBg}" BorderBrush="{DynamicResource BrushHairline}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                          <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="{DynamicResource BrushPrimary}" />
+                            <TextBlock Text="{Binding Username}" FontSize="11" Foreground="{DynamicResource BrushMuted}" />
+                          </StackPanel>
                         </StackPanel>
-                        <Button Grid.Column="1" Content="×" Padding="9,4" CornerRadius="6"
-                                Background="#2A1820" Foreground="#F87171"
+                        <Button Grid.Column="1" Classes="danger-subtle sm" Content="×"
                                 Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteVaultCredentialCommand}"
                                 CommandParameter="{Binding}" />
                       </Grid>
@@ -306,58 +682,321 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- Modal Overlay: Add New Direct Connection -->
-      <Border IsVisible="{Binding IsNewConnModalOpen}" Background="#CC06080E" Padding="18">
-        <Border Background="#141927" BorderBrush="#2C354D" BorderThickness="1" CornerRadius="14" Padding="16"
-                VerticalAlignment="Center" MaxWidth="440">
+      <!-- ==================== TAB 4: Settings (Theme, Language, Terminal, KnownHosts) ==================== -->
+      <ScrollViewer IsVisible="{Binding IsTabSettings}" Padding="12">
+        <StackPanel Spacing="12">
+          <!-- Theme Mode Selector (Dark / Light / System) -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding LblThemeSection}" FontSize="14" FontWeight="Bold" />
+              <Border Background="{DynamicResource BrushRecessedBg}" BorderBrush="{DynamicResource BrushHairline}"
+                      BorderThickness="1" CornerRadius="8" Padding="3">
+                <UniformGrid Columns="3">
+                  <Button Classes="seg-pill" Background="{Binding ThemeDarkBg}"
+                          Content="{Binding LblThemeDark}"
+                          Command="{Binding SetThemePreferenceCommand}" CommandParameter="Dark" />
+                  <Button Classes="seg-pill" Background="{Binding ThemeLightBg}"
+                          Content="{Binding LblThemeLight}"
+                          Command="{Binding SetThemePreferenceCommand}" CommandParameter="Light" />
+                  <Button Classes="seg-pill" Background="{Binding ThemeSystemBg}"
+                          Content="{Binding LblThemeSystem}"
+                          Command="{Binding SetThemePreferenceCommand}" CommandParameter="System" />
+                </UniformGrid>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- Language Selector -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding LblLanguageSection}" FontSize="14" FontWeight="Bold" />
+              <ComboBox SelectedIndex="{Binding SelectedLanguageIndex}" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="System Auto" />
+                <ComboBoxItem Content="한국어 (Korean)" />
+                <ComboBoxItem Content="English" />
+                <ComboBoxItem Content="日本語 (Japanese)" />
+                <ComboBoxItem Content="简体中文 (Chinese)" />
+              </ComboBox>
+            </StackPanel>
+          </Border>
+
+          <!-- Terminal & Session Behavior -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding LblTerminalSection}" FontSize="14" FontWeight="Bold" />
+              <CheckBox Content="{Binding LblBlinkCursor}" IsChecked="{Binding BlinkTerminalCursor}" />
+              <CheckBox Content="{Binding LblAutoCloseExit}" IsChecked="{Binding AutoCloseTabOnCleanExit}" />
+            </StackPanel>
+          </Border>
+
+          <!-- TOFU Pinned SSH Host Keys (known_hosts.json) -->
+          <Border Background="{DynamicResource BrushIslandBg}" BorderBrush="{DynamicResource BrushHairline}"
+                  BorderThickness="1" CornerRadius="12" Padding="14">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding LblKnownHostsSection}" FontSize="14" FontWeight="Bold"
+                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="subtle sm" Content="{Binding LblRefresh}"
+                        Command="{Binding RefreshKnownHostsCommand}" />
+              </Grid>
+
+              <TextBlock Text="{Binding LblKnownHostsEmpty}" FontSize="12"
+                         Foreground="{DynamicResource BrushMuted}"
+                         IsVisible="{Binding HasNoKnownHosts}" />
+
+              <ItemsControl ItemsSource="{Binding KnownHostItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ssh:PinnedHostKey">
+                    <Border Background="{DynamicResource BrushSubtleBg}" BorderBrush="{DynamicResource BrushHairline}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                          <TextBlock Text="{Binding EndpointKey}" FontSize="12.5" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Algorithm}" FontSize="10.5"
+                                     Foreground="{DynamicResource BrushPrimary}" />
+                          <TextBlock Text="{Binding Sha256Fingerprint}" FontSize="10.5"
+                                     Foreground="{DynamicResource BrushMuted}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="danger-subtle sm" Content="×"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).RemoveKnownHostCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- ==================== MODAL 1: Add / Edit Connection & Security Policy ==================== -->
+      <Border x:Name="ConnModalScrim" IsVisible="{Binding IsNewConnModalOpen}"
+              Background="{DynamicResource BrushModalScrim}" Padding="14">
+        <Border Classes="modal-card" Padding="16" VerticalAlignment="Center" MaxWidth="460">
+          <ScrollViewer MaxHeight="560">
+            <StackPanel Spacing="9">
+              <TextBlock Text="{Binding LblConnModalTitle}" FontSize="16" FontWeight="Bold" />
+
+              <StackPanel Spacing="2">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldProtocol}" />
+                <ComboBox ItemsSource="{Binding TransportOptions}" SelectedIndex="{Binding NewConnTransportIndex}"
+                          HorizontalAlignment="Stretch" />
+              </StackPanel>
+
+              <StackPanel Spacing="2">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldDisplayName}" />
+                <TextBox Classes="clean" Text="{Binding NewConnName}" PlaceholderText="{Binding LblConnNameHint}" />
+              </StackPanel>
+
+              <StackPanel Spacing="2">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldFolder}" />
+                <ComboBox ItemsSource="{Binding AssignableFolders}" SelectedItem="{Binding SelectedConnFolderOption}"
+                          HorizontalAlignment="Stretch" />
+              </StackPanel>
+
+              <Grid ColumnDefinitions="*,96" ColumnSpacing="8">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <TextBlock Classes="field-label" Text="{Binding LblFieldHost}" />
+                  <TextBox Classes="clean" Text="{Binding NewConnHost}" PlaceholderText="{Binding LblHostHint}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="field-label" Text="{Binding LblFieldPort}" />
+                  <TextBox Classes="clean" Text="{Binding NewConnPort}" PlaceholderText="{Binding LblPortHint}" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel Spacing="2">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldUsername}" />
+                <TextBox Classes="clean" Text="{Binding NewConnUsername}" PlaceholderText="{Binding LblUserHint}" />
+              </StackPanel>
+
+              <StackPanel Spacing="4" IsVisible="{Binding IsConnSshOrSftp}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBlock Grid.Column="0" Classes="field-label" Text="{Binding LblFieldSshKey}"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="subtle sm" Content="{Binding LblImportPemBtn}"
+                          Command="{Binding ImportKeyForConnectionModalCommand}" />
+                </Grid>
+                <TextBox Classes="clean" Text="{Binding NewConnPrivateKeyPath}" PlaceholderText="{Binding LblSshKeyHint}" />
+              </StackPanel>
+
+              <StackPanel Spacing="2">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldVault}" />
+                <ComboBox ItemsSource="{Binding VaultBindOptions}" SelectedItem="{Binding SelectedVaultBindOption}"
+                          HorizontalAlignment="Stretch" />
+              </StackPanel>
+
+              <!-- Session Security Policy Presets + Explicit Toggles -->
+              <StackPanel Spacing="5">
+                <TextBlock Classes="field-label" Text="{Binding LblFieldSecurity}" />
+                <Border Background="{DynamicResource BrushRecessedBg}" BorderBrush="{DynamicResource BrushHairline}"
+                        BorderThickness="1" CornerRadius="8" Padding="3">
+                  <UniformGrid Columns="4">
+                    <Button Classes="seg-pill" Background="{Binding PolicyIsolatedBg}"
+                            Content="{Binding LblPolicyIsolated}"
+                            Command="{Binding SelectSecurityPresetCommand}" CommandParameter="Isolated" />
+                    <Button Classes="seg-pill" Background="{Binding PolicyWorkBg}"
+                            Content="{Binding LblPolicyWork}"
+                            Command="{Binding SelectSecurityPresetCommand}" CommandParameter="Work" />
+                    <Button Classes="seg-pill" Background="{Binding PolicyStandardBg}"
+                            Content="{Binding LblPolicyStandard}"
+                            Command="{Binding SelectSecurityPresetCommand}" CommandParameter="Standard" />
+                    <Button Classes="seg-pill" Background="{Binding PolicyCustomBg}"
+                            Content="{Binding LblPolicyCustom}"
+                            Command="{Binding SelectSecurityPresetCommand}" CommandParameter="Custom" />
+                  </UniformGrid>
+                </Border>
+                <CheckBox Content="{Binding LblAllowClipboard}" IsChecked="{Binding ConnAllowClipboard}" FontSize="12" />
+                <CheckBox Content="{Binding LblVerifyIdentity}" IsChecked="{Binding ConnVerifyIdentity}" FontSize="12" />
+                <CheckBox Content="{Binding LblPinCheck}" IsChecked="{Binding NewConnIsPinned}" FontSize="12" />
+              </StackPanel>
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
+                <Button Grid.Column="0" Classes="subtle" Content="{Binding LblCancel}"
+                        Command="{Binding CancelNewConnectionModalCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Button Grid.Column="1" Classes="primary" Content="{Binding LblSave}"
+                        Command="{Binding SaveNewConnectionCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Border>
+
+      <!-- ==================== MODAL 2: Add Workspace Folder ==================== -->
+      <Border x:Name="FolderModalScrim" IsVisible="{Binding IsFolderModalOpen}"
+              Background="{DynamicResource BrushModalScrim}" Padding="16">
+        <Border Classes="modal-card" Padding="16" VerticalAlignment="Center" MaxWidth="420">
           <StackPanel Spacing="10">
-            <TextBlock Text="{Binding LblNewConnection}" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" />
-            <ComboBox ItemsSource="{Binding TransportOptions}" SelectedIndex="{Binding NewConnTransportIndex}"
-                      HorizontalAlignment="Stretch" />
-            <TextBox Text="{Binding NewConnName}" PlaceholderText="Display Name (optional)" />
-            <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
-              <TextBox Grid.Column="0" Text="{Binding NewConnHost}" PlaceholderText="Host or IP (e.g. 10.0.1.10)" />
-              <TextBox Grid.Column="1" Text="{Binding NewConnPort}" PlaceholderText="Port" />
-            </Grid>
-            <TextBox Text="{Binding NewConnUsername}" PlaceholderText="Username (e.g. ubuntu / root)" />
-            <ComboBox ItemsSource="{Binding Credentials}" SelectedItem="{Binding SelectedVaultCred}"
-                      PlaceholderText="Bind Vault Credential (optional)" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="dom:CredentialMetadata">
-                  <TextBlock Text="{Binding Name}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+            <TextBlock Text="{Binding LblFolderModalTitle}" FontSize="15.5" FontWeight="Bold" />
+            <TextBox Classes="clean" Text="{Binding NewFolderName}" PlaceholderText="{Binding LblFolderNameHint}" />
+            <StackPanel Spacing="2">
+              <TextBlock Classes="field-label" Text="{Binding LblParentFolderHint}" />
+              <ComboBox ItemsSource="{Binding RootParentFolders}" SelectedItem="{Binding SelectedParentFolderOption}"
+                        HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <CheckBox Content="{Binding LblFolderBatchCheck}" IsChecked="{Binding NewFolderAllowBatchStop}" FontSize="12" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
-              <Button Grid.Column="0" Content="{Binding LblCancel}"
-                      Command="{Binding CancelNewConnectionModalCommand}"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Background="#1E2536" Foreground="#CBD5E1" CornerRadius="8" Padding="10,8" />
-              <Button Grid.Column="1" Content="{Binding LblSave}"
-                      Command="{Binding SaveNewConnectionCommand}"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Background="#4F74F3" Foreground="#FFFFFF" CornerRadius="8" Padding="10,8" FontWeight="SemiBold" />
+              <Button Grid.Column="0" Classes="subtle" Content="{Binding LblCancel}"
+                      Command="{Binding CancelFolderModalCommand}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+              <Button Grid.Column="1" Classes="primary" Content="{Binding LblFolderAddBtn}"
+                      Command="{Binding SaveNewFolderCommand}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
             </Grid>
+          </StackPanel>
+        </Border>
+      </Border>
+
+      <!-- ==================== MODAL 3: Proxmox VE Snapshot Manager ==================== -->
+      <Border x:Name="SnapshotModalScrim" IsVisible="{Binding IsSnapshotModalOpen}"
+              Background="{DynamicResource BrushModalScrim}" Padding="16">
+        <Border Classes="modal-card" Padding="16" VerticalAlignment="Center" MaxWidth="440">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding LblSnapshotsTitle}" FontSize="15.5" FontWeight="Bold" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Grid.Column="0" Classes="clean" Text="{Binding NewSnapshotName}"
+                       PlaceholderText="{Binding LblSnapshotNameHint}" />
+              <Button Grid.Column="1" Classes="primary" Content="{Binding LblCreateSnapshot}"
+                      Command="{Binding CreateProxmoxSnapshotCommand}" />
+            </Grid>
+
+            <TextBlock Text="{Binding LblNoSnapshots}" FontSize="12"
+                       Foreground="{DynamicResource BrushMuted}" IsVisible="{Binding HasNoSnapshots}" />
+
+            <ScrollViewer MaxHeight="280">
+              <ItemsControl ItemsSource="{Binding ActiveProxmoxSnapshots}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="dom:ResourceSnapshot">
+                    <Border Background="{DynamicResource BrushSubtleBg}" BorderBrush="{DynamicResource BrushHairline}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Classes="subtle sm"
+                                Content="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).LblRestoreSnapshot}"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).RestoreProxmoxSnapshotCommand}"
+                                CommandParameter="{Binding}" />
+                        <Button Grid.Column="2" Classes="danger-subtle sm" Content="×"
+                                Command="{Binding $parent[UserControl].((vm:MobileShellViewModel)DataContext).DeleteProxmoxSnapshotCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <Button Classes="subtle" Content="{Binding LblCancel}"
+                    Command="{Binding CloseSnapshotModalCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
           </StackPanel>
         </Border>
       </Border>
     </Grid>
 
-    <!-- 3. Bottom 4-Tab Mobile Navigation Bar -->
-    <Border Grid.Row="2" Background="#10141E" BorderBrush="#22293A" BorderThickness="0,1,0,0" Padding="6,6">
-      <UniformGrid Columns="4">
-        <Button Content="{Binding LblTabDeck}" Command="{Binding SwitchTabCommand}" CommandParameter="0"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Background="Transparent" Foreground="#ECEFF5" Padding="4,8" FontSize="12" />
-        <Button Content="{Binding LblTabConnections}" Command="{Binding SwitchTabCommand}" CommandParameter="1"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Background="Transparent" Foreground="#ECEFF5" Padding="4,8" FontSize="12" />
-        <Button Content="{Binding LblTabSessions}" Command="{Binding SwitchTabCommand}" CommandParameter="2"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Background="Transparent" Foreground="#60DAFF" Padding="4,8" FontSize="12" FontWeight="SemiBold" />
-        <Button Content="{Binding LblTabVault}" Command="{Binding SwitchTabCommand}" CommandParameter="3"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Background="Transparent" Foreground="#ECEFF5" Padding="4,8" FontSize="12" />
+    <!-- 3. SafeArea-Aware 5-Tab Bottom Navigation Bar (with Crisp Vector Icons + Localized Labels) -->
+    <Border x:Name="BottomNavBorder" Grid.Row="2"
+            Background="{DynamicResource BrushIslandBg}"
+            BorderBrush="{DynamicResource BrushHairline}"
+            BorderThickness="0,1,0,0"
+            Padding="6,6,6,8">
+      <UniformGrid Columns="5">
+        <Button Classes="seg-pill" Background="{Binding Tab0Bg}" Padding="2,6"
+                Command="{Binding SwitchTabCommand}" CommandParameter="0">
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconDashboardGrid}" Width="15" Height="15"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LblTabDeck}" FontSize="10.5" HorizontalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="seg-pill" Background="{Binding Tab1Bg}" Padding="2,6"
+                Command="{Binding SwitchTabCommand}" CommandParameter="1">
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconTree}" Width="15" Height="15"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LblTabConnections}" FontSize="10.5" HorizontalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="seg-pill" Background="{Binding Tab2Bg}" Padding="2,6"
+                Command="{Binding SwitchTabCommand}" CommandParameter="2">
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconTerminal}" Width="15" Height="15"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LblTabSessions}" FontSize="10.5" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="seg-pill" Background="{Binding Tab3Bg}" Padding="2,6"
+                Command="{Binding SwitchTabCommand}" CommandParameter="3">
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconVault}" Width="15" Height="15"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LblTabVault}" FontSize="10.5" HorizontalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="seg-pill" Background="{Binding Tab4Bg}" Padding="2,6"
+                Command="{Binding SwitchTabCommand}" CommandParameter="4">
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <PathIcon Data="{StaticResource IconSettings}" Width="15" Height="15"
+                      HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LblTabSettings}" FontSize="10.5" HorizontalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
       </UniformGrid>
     </Border>
   </Grid>

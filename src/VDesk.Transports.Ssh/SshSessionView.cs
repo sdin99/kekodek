@@ -301,15 +301,45 @@ public sealed class SshSessionView : UserControl, ISessionControlHandle
             AllowMultiple = false
         });
 
-        var chosen = files.FirstOrDefault()?.TryGetLocalPath();
-        if (string.IsNullOrWhiteSpace(chosen)) return;
+        var picked = files.FirstOrDefault();
+        if (picked is null) return;
 
-        _overrideKeyFilePath = chosen;
+        var chosen = picked.TryGetLocalPath();
+        if (!string.IsNullOrWhiteSpace(chosen))
+        {
+            _overrideKeyFilePath = chosen;
+            _wasInteractiveAttempt = true;
+            var pass = _passwordPromptBox.Text;
+            _passwordPromptBox.Text = string.Empty;
+            _authBanner.IsVisible = false;
+            await StartConnectionAsync(pass);
+            return;
+        }
+
+        // Android SAF (content:// URI) has no local filesystem path: read PEM into memory with zero disk touch!
+        await using var stream = await picked.OpenReadAsync();
+        using var ms = new MemoryStream();
+        var buf = new byte[8192];
+        int read;
+        while ((read = await stream.ReadAsync(buf)) > 0)
+        {
+            if (ms.Length + read > 65536)
+            {
+                _onStatus(LocalizationService.T("Vault.ErrKeyFileTooLarge"));
+                return;
+            }
+            ms.Write(buf, 0, read);
+        }
+
+        var pemText = Encoding.UTF8.GetString(ms.ToArray());
+        if (string.IsNullOrWhiteSpace(pemText)) return;
+
+        _overrideKeyFilePath = null;
+        _interactivePassword = pemText;
         _wasInteractiveAttempt = true;
-        var pass = _passwordPromptBox.Text;
         _passwordPromptBox.Text = string.Empty;
         _authBanner.IsVisible = false;
-        await StartConnectionAsync(pass);
+        await StartConnectionAsync(pemText);
     }
 
     private void SubmitInteractivePassword()
