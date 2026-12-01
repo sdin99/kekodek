@@ -121,6 +121,32 @@ public static partial class SecurityValidator
         return parsed.ToString();
     }
 
+    public static string ValidateHostOrAddress(string? rawHost, string paramName = "host")
+    {
+        if (string.IsNullOrWhiteSpace(rawHost))
+        {
+            throw new ArgumentException($"'{paramName}' cannot be empty.", paramName);
+        }
+
+        var trimmed = rawHost.Trim();
+        if (trimmed.Length > 253 || trimmed.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '/' or '\\' or '?' or '#'))
+        {
+            throw new ArgumentException($"Invalid host or IP address for '{paramName}'.", paramName);
+        }
+
+        return trimmed;
+    }
+
+    public static int ValidatePort(int port, string paramName = "port")
+    {
+        if (port is < 1 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(paramName, "Port must be between 1 and 65535.");
+        }
+
+        return port;
+    }
+
     public static string ValidateSafeFilePath(
         string? path,
         IReadOnlyCollection<string> allowedExtensions,

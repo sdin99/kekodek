@@ -1,0 +1,9 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VDesk.App.Android.AndroidApp"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://VDesk.UI.Shared/Themes/VDeskTheme.axaml" />
+  </Application.Styles>
+</Application>

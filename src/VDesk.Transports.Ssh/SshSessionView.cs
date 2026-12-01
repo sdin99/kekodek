@@ -46,6 +46,7 @@ public sealed class SshSessionView : UserControl, ISessionControlHandle
     private bool _disposed;
 
     public Control View => this;
+    public VtTerminalCanvas Terminal => _terminal;
     public bool UseEnhancedMode { get; set; } = true;
     public event Action? ExitedCleanly;
     public event Action<RemoteHostTelemetry>? RemoteTelemetryUpdated;
@@ -78,7 +79,7 @@ public sealed class SshSessionView : UserControl, ISessionControlHandle
             if (e.Key == Key.Enter) SubmitInteractivePassword();
         };
 
-        var authConnectBtn = new Button { Content = "Connect SSH", Classes = { "primary" } };
+        var authConnectBtn = new Button { Content = LocalizationService.T("Action.Connect"), Classes = { "primary" } };
         authConnectBtn.Click += (_, _) => SubmitInteractivePassword();
 
         var pickKeyBtn = new Button { Content = LocalizationService.T("Ssh.BrowseKeyBtn"), Classes = { "subtle" } };
@@ -129,9 +130,9 @@ public sealed class SshSessionView : UserControl, ISessionControlHandle
             TextWrapping = TextWrapping.Wrap,
             Foreground = new SolidColorBrush(Color.Parse("#F59E0B"))
         };
-        var trustBtn = new Button { Content = "Trust & Pin Key", Classes = { "primary" } };
+        var trustBtn = new Button { Content = LocalizationService.T("Ssh.TrustAndPin"), Classes = { "primary" } };
         trustBtn.Click += (_, _) => ResolveTofuDecision(trust: true);
-        var rejectBtn = new Button { Content = "Reject", Classes = { "subtle" } };
+        var rejectBtn = new Button { Content = LocalizationService.T("Action.Cancel"), Classes = { "subtle" } };
         rejectBtn.Click += (_, _) => ResolveTofuDecision(trust: false);
 
         _tofuBanner = new Border

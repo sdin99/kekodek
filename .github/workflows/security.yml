@@ -1,0 +1,19 @@
+# 가져온 곳: sdin99/sorack@b335f3d (b335f3db1365095dade777e63547f46cd71d6a63, 2026-11-20)
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "40 6 * * 1" # 매주 월요일 최신 CVE DB 기준으로 재스캔
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # 공개 레포는 비공개 재사용 워크플로(sdin99/homelab)를 부를 수 없으므로(POLICY [5.3]),
+  # sorack@b335f3d (원본 homelab@486887bc v1.0.2) 사본을 로컬 경로로 호출한다.
+  scan:
+    uses: ./.github/workflows/security-scan.yml
