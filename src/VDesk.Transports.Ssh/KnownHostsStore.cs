@@ -95,6 +95,27 @@ public sealed class KnownHostsStore
         }
     }
 
+    public IReadOnlyList<PinnedHostKey> ListAll()
+    {
+        lock (_sync)
+        {
+            var map = EnsureLoaded();
+            return map.Values.OrderBy(k => k.EndpointKey, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+    }
+
+    public bool Remove(string endpointKey)
+    {
+        if (string.IsNullOrWhiteSpace(endpointKey)) return false;
+        lock (_sync)
+        {
+            var map = EnsureLoaded();
+            if (!map.Remove(endpointKey)) return false;
+            SaveInternal(map);
+            return true;
+        }
+    }
+
     private Dictionary<string, PinnedHostKey> EnsureLoaded()
     {
         if (_cache is not null) return _cache;

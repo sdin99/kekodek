@@ -190,11 +190,11 @@ public sealed class VtTerminalCanvas : Control
         try
         {
             var installed = FontManager.Current.SystemFonts;
-            foreach (var preferred in new[] { "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "Consolas" })
+            foreach (var preferred in new[] { "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "Consolas", "Droid Sans Mono", "monospace" })
             {
                 if (installed.Any(f => string.Equals(f.Name, preferred, StringComparison.OrdinalIgnoreCase)))
                 {
-                    return new FontFamily(preferred);
+                    return new FontFamily($"{preferred}, fonts:NotoCjk#Noto Sans CJK KR");
                 }
             }
         }
@@ -202,7 +202,7 @@ public sealed class VtTerminalCanvas : Control
         {
             // Headless unit test environment
         }
-        return new FontFamily("Consolas");
+        return new FontFamily("Consolas, Droid Sans Mono, monospace, fonts:NotoCjk#Noto Sans CJK KR");
     }
 
     private static GlyphTypeface? TryResolveGlyphTypeface(Typeface tf)

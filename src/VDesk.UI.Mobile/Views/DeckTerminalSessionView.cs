@@ -70,6 +70,8 @@ public sealed class DeckTerminalSessionView : UserControl, ISessionControlHandle
         _ = ConnectLoopAsync();
     }
 
+    public void SetBlinkCursor(bool blink) => _terminal.BlinkCursor = blink;
+
     public void Reconnect()
     {
         if (_disposed) return;

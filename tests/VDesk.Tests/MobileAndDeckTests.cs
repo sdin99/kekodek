@@ -199,8 +199,10 @@ public sealed class MobileAndDeckTests
             vm.SelectedLanguageIndex = 3; // ja
             Assert.Equal("リモートデッキ", vm.LblTabDeck);
 
-            // Switch to Vault tab (index 3) -> Back returns to Direct tab (index 1), then next Back returns false
-            vm.ActiveTabIndex = 3;
+            // Switch to Settings tab (index 4) -> Back returns to Connections tab (index 1), then next Back returns false
+            vm.SwitchTab("4");
+            Assert.Equal(4, vm.ActiveTabIndex);
+            Assert.True(vm.IsTabSettings);
             Assert.True(vm.TryHandleBackNavigation());
             Assert.Equal(1, vm.ActiveTabIndex);
             Assert.False(vm.TryHandleBackNavigation());
@@ -209,6 +211,140 @@ public sealed class MobileAndDeckTests
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    public async Task MobileShellViewModel_FoldersSecurityEditSshImportThemeAndKnownHostsParity()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"kekodek-mobile-parity-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var repo = new WorkspaceRepository(Path.Combine(tempDir, "workspace.json"));
+            using var vault = new InMemoryTestVault();
+            var knownHosts = new KnownHostsStore(Path.Combine(tempDir, "known_hosts.json"));
+            var loc = new LocalizationService("ko");
+
+            AppThemePreference? observedTheme = null;
+            using var vm = new MobileShellViewModel(repo, vault, knownHosts, loc)
+            {
+                ThemePreferenceChanged = p => observedTheme = p
+            };
+            await vm.InitializeAsync();
+
+            // 1. Create root folder + subfolder (2-level hierarchy alongside default starter folders)
+            var initialFolderCount = vm.FolderGroups.Count;
+            vm.OpenFolderModal();
+            Assert.True(vm.IsFolderModalOpen);
+            vm.NewFolderName = "회사 서버";
+            vm.NewFolderAllowBatchStop = true;
+            await vm.SaveNewFolderAsync();
+            Assert.False(vm.IsFolderModalOpen);
+            Assert.Equal(initialFolderCount + 1, vm.FolderGroups.Count);
+            var corpRoot = Assert.Single(vm.FolderGroups, f => f.Name == "회사 서버");
+
+            vm.OpenFolderModal();
+            vm.NewFolderName = "DB 클러스터";
+            vm.SelectedParentFolderOption = vm.RootParentFolders.First(f => f.FolderId == corpRoot.Id);
+            await vm.SaveNewFolderAsync();
+            corpRoot = Assert.Single(vm.FolderGroups, f => f.Name == "회사 서버");
+            Assert.Single(corpRoot.SubFolders);
+
+            // 2. Import ~/.ssh/config text safely
+            const string sshCfg = """
+                Host db-primary
+                    HostName 10.20.30.40
+                    User postgres
+                    Port 2222
+                """;
+            var imported = await vm.ImportSshConfigTextAsync(sshCfg);
+            Assert.Equal(1, imported);
+            Assert.Single(vm.DirectConnections);
+
+            // 3. Edit connection: move into subfolder, pin, and set Isolated security preset
+            var targetConn = vm.DirectConnections[0];
+            vm.OpenEditConnectionModal(targetConn);
+            Assert.True(vm.IsEditingExistingConn);
+            vm.NewConnName = "Prod-DB-Primary";
+            vm.SelectedConnFolderOption = vm.AssignableFolders.First(f => f.DisplayText.Contains("DB 클러스터", StringComparison.Ordinal));
+            vm.SelectSecurityPreset("Isolated");
+            Assert.False(vm.ConnAllowClipboard);
+            vm.NewConnIsPinned = true;
+            await vm.SaveNewConnectionAsync();
+
+            Assert.Equal("Prod-DB-Primary", vm.DirectConnections[0].Name);
+            Assert.Equal(SecurityPreset.Isolated, vm.DirectConnections[0].SecurityPolicy.Preset);
+            Assert.False(vm.DirectConnections[0].SecurityPolicy.AllowClipboard);
+            Assert.True(vm.DirectConnections[0].IsPinned);
+            Assert.Single(vm.QuickLaunchConnections);
+            corpRoot = Assert.Single(vm.FolderGroups, f => f.Name == "회사 서버");
+            Assert.Single(corpRoot.SubFolders[0].Items);
+
+            // 4. Deleting parent folder promotes subfolder to root; deleting subfolder moves connection to ungrouped
+            await vm.DeleteFolderAsync(corpRoot);
+            Assert.DoesNotContain(vm.FolderGroups, f => f.Name == "회사 서버");
+            var promotedSub = Assert.Single(vm.FolderGroups, f => f.Name == "DB 클러스터");
+            Assert.Single(promotedSub.Items);
+
+            await vm.DeleteFolderAsync(promotedSub);
+            Assert.Single(vm.DirectConnections);
+            Assert.Single(vm.UngroupedConnections);
+
+            // 5. Theme & Terminal Blink Cursor persistence
+            vm.SetThemePreference("Light");
+            Assert.Equal(AppThemePreference.Light, vm.ThemePreference);
+            Assert.Equal(AppThemePreference.Light, observedTheme);
+
+            vm.BlinkTerminalCursor = true;
+            Assert.True(VtTerminalCanvas.GlobalBlinkCursor);
+            vm.BlinkTerminalCursor = false;
+            Assert.False(VtTerminalCanvas.GlobalBlinkCursor);
+
+            // 6. Pinned SSH KnownHosts listing & removal in Settings
+            knownHosts.PinHostKey("10.20.30.40", 2222, "ssh-ed25519", "SHA256:testfingerprint12345");
+            vm.RefreshKnownHosts();
+            Assert.Single(vm.KnownHostItems);
+            vm.RemoveKnownHost(vm.KnownHostItems[0]);
+            Assert.Empty(vm.KnownHostItems);
+            Assert.True(vm.HasNoKnownHosts);
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void AndroidCjkFontAndThemeWiring_AreEmbeddedAndConfiguredProperly()
+    {
+        var repoRoot = FindRepoRoot();
+        var fontPath = Path.Combine(repoRoot, "src", "VDesk.App.Android", "Assets", "Fonts", "NotoSansCJKkr-Regular.otf");
+        var oflPath = Path.Combine(repoRoot, "src", "VDesk.App.Android", "Assets", "Fonts", "OFL.txt");
+        var mainActPath = Path.Combine(repoRoot, "src", "VDesk.App.Android", "MainActivity.cs");
+        var androidAppCsPath = Path.Combine(repoRoot, "src", "VDesk.App.Android", "AndroidApp.axaml.cs");
+        var themeXamlPath = Path.Combine(repoRoot, "src", "VDesk.UI.Shared", "Themes", "VDeskTheme.axaml");
+
+        Assert.True(File.Exists(fontPath), "NotoSansCJKkr-Regular.otf must exist in VDesk.App.Android/Assets/Fonts.");
+        Assert.True(File.Exists(oflPath), "SIL OFL 1.1 license must accompany the embedded Noto Sans CJK font.");
+
+        var info = new FileInfo(fontPath);
+        Assert.True(info.Length > 10_000_000, "Embedded Pan-CJK OpenType font appears truncated.");
+
+        // Verify valid CFF OpenType ('OTTO') magic header
+        Span<byte> header = stackalloc byte[4];
+        using (var fs = File.OpenRead(fontPath))
+        {
+            Assert.Equal(4, fs.Read(header));
+        }
+        Assert.Equal("OTTO", Encoding.ASCII.GetString(header));
+
+        // Verify Avalonia composite FontFamily parses embedded CJK URI cleanly
+        var parsed = Avalonia.Media.FontFamily.Parse("fonts:Inter#Inter, fonts:NotoCjk#Noto Sans CJK KR");
+        Assert.Contains("Noto Sans CJK KR", parsed.FamilyNames);
+
+        Assert.Contains("avares://Kekodek.Android/Assets/Fonts", File.ReadAllText(mainActPath), StringComparison.Ordinal);
+        Assert.Contains("ContentControlThemeFontFamily", File.ReadAllText(androidAppCsPath), StringComparison.Ordinal);
+        Assert.Contains("fonts:NotoCjk#Noto Sans CJK KR", File.ReadAllText(themeXamlPath), StringComparison.Ordinal);
     }
 
     [Fact]

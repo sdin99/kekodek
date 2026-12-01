@@ -56,6 +56,7 @@ public sealed class MobileSshSessionHost : UserControl, ISessionControlHandle
         Content = grid;
     }
 
+    public void SetBlinkCursor(bool blink) => _sshView.Terminal.BlinkCursor = blink;
     public void Reconnect() => _sshView.Reconnect();
     public void FitResolution() => _sshView.FitResolution();
     public void Dispose() => _sshView.Dispose();

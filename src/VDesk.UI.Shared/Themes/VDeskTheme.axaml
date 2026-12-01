@@ -204,9 +204,12 @@
     </ResourceDictionary>
   </Styles.Resources>
 
-  <!-- CJK-Clean Global Typography -->
-  <Style Selector="Window, UserControl">
-    <Setter Property="FontFamily" Value="Inter, Pretendard, Segoe UI Variable, Malgun Gothic, Yu Gothic UI, Microsoft YaHei UI, sans-serif" />
+  <!-- CJK-Clean Global Typography (includes Android embedded NotoCjk font collection!) -->
+  <Style Selector="Window, UserControl, TemplatedControl">
+    <Setter Property="FontFamily" Value="fonts:Inter#Inter, Inter, fonts:NotoCjk#Noto Sans CJK KR, Pretendard, Segoe UI Variable, Malgun Gothic, Yu Gothic UI, Microsoft YaHei UI, sans-serif" />
+  </Style>
+  <Style Selector="TextBlock">
+    <Setter Property="FontFamily" Value="fonts:Inter#Inter, Inter, fonts:NotoCjk#Noto Sans CJK KR, Pretendard, Segoe UI Variable, Malgun Gothic, Yu Gothic UI, Microsoft YaHei UI, sans-serif" />
   </Style>
 
   <!-- ZERO-FLICKER TREE ROW & DASHBOARD CARD SELECTION -->
