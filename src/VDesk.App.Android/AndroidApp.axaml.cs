@@ -33,6 +33,11 @@ public partial class AndroidApp : Avalonia.Application
         {
             ThemePreferenceChanged = ApplyThemePreference
         };
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            ThemePalette.IsLight = ActualThemeVariant == ThemeVariant.Light;
+            _shellVm?.NotifyThemeChanged();
+        };
         _ = _shellVm.InitializeAsync();
 
         if (ApplicationLifetime is IActivityApplicationLifetime activityLifetime)
@@ -61,6 +66,7 @@ public partial class AndroidApp : Avalonia.Application
             AppThemePreference.System => ThemeVariant.Default,
             _ => ThemeVariant.Dark
         };
-        ThemePalette.IsLightActive = ActualThemeVariant == ThemeVariant.Light;
+        ThemePalette.IsLight = ActualThemeVariant == ThemeVariant.Light;
+        _shellVm?.NotifyThemeChanged();
     }
 }

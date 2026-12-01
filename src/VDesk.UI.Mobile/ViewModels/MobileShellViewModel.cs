@@ -2249,6 +2249,15 @@ public sealed partial class MobileShellViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasUngroupedConnections));
     }
 
+    public void NotifyThemeChanged()
+    {
+        OnPropertyChanged(string.Empty);
+        foreach (var s in OpenSessions)
+        {
+            s.IsActive = ReferenceEquals(s, ActiveSession);
+        }
+    }
+
     private void RaiseLocalizedProperties()
     {
         OnPropertyChanged(string.Empty);
