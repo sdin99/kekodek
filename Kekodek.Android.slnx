@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/VDesk.Domain/VDesk.Domain.csproj" />
+  <Project Path="src/VDesk.Application/VDesk.Application.csproj" />
+  <Project Path="src/VDesk.Transports.Ssh/VDesk.Transports.Ssh.csproj" />
+  <Project Path="src/VDesk.Transports.Ftp/VDesk.Transports.Ftp.csproj" />
+  <Project Path="src/VDesk.Transports.Vnc/VDesk.Transports.Vnc.csproj" />
+  <Project Path="src/VDesk.Engines.Proxmox/VDesk.Engines.Proxmox.csproj" />
+  <Project Path="src/VDesk.UI.Shared/VDesk.UI.Shared.csproj" />
+  <Project Path="src/VDesk.UI.Mobile/VDesk.UI.Mobile.csproj" />
+  <Project Path="src/VDesk.App.Android/VDesk.App.Android.csproj" />
+</Solution>

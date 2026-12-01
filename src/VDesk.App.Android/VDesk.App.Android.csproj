@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <RootNamespace>VDesk.App.Android</RootNamespace>
+    <AssemblyName>Kekodek.Android</AssemblyName>
+    <ApplicationId>dev.kekodek.client</ApplicationId>
+    <ApplicationDisplayVersion>$(AppVersion)</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Build lean fast-startup APK/AAB targeting modern ARM64 phones + x86_64 emulators/Chromebooks -->
+    <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release'">android-arm64;android-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="12.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VDesk.Domain\VDesk.Domain.csproj" />
+    <ProjectReference Include="..\VDesk.Application\VDesk.Application.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Ssh\VDesk.Transports.Ssh.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Ftp\VDesk.Transports.Ftp.csproj" />
+    <ProjectReference Include="..\VDesk.Transports.Vnc\VDesk.Transports.Vnc.csproj" />
+    <ProjectReference Include="..\VDesk.Engines.Proxmox\VDesk.Engines.Proxmox.csproj" />
+    <ProjectReference Include="..\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+    <ProjectReference Include="..\VDesk.UI.Mobile\VDesk.UI.Mobile.csproj" />
+  </ItemGroup>
+</Project>

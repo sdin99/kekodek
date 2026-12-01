@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp"
+        android:height="108dp"
+        android:viewportWidth="108"
+        android:viewportHeight="108">
+  <!-- Safe-zone centered Kekodek squircle (×_> without bottom shadow) inside 108x108 adaptive canvas -->
+  <path
+      android:fillColor="#4F74F3"
+      android:pathData="M36,28 L72,28 A12,12 0 0,1 84,40 L84,68 A12,12 0 0,1 72,80 L36,80 A12,12 0 0,1 24,68 L24,40 A12,12 0 0,1 36,28 Z" />
+  <!-- Left × eye -->
+  <path
+      android:strokeColor="#FFFFFF"
+      android:strokeWidth="4.6"
+      android:strokeLineCap="round"
+      android:pathData="M36,45 L45,54 M45,45 L36,54" />
+  <!-- Right > prompt eye -->
+  <path
+      android:strokeColor="#60DAFF"
+      android:strokeWidth="4.8"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:pathData="M56,44.5 L65.5,49.5 L56,54.5" />
+  <!-- Underscore mouth _ -->
+  <path
+      android:strokeColor="#FFFFFF"
+      android:strokeWidth="4.6"
+      android:strokeLineCap="round"
+      android:pathData="M47,64.5 L67.5,64.5" />
+</vector>

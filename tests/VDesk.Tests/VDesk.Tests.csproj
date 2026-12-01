@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\VDesk.Domain\VDesk.Domain.csproj" />
     <ProjectReference Include="..\..\src\VDesk.Application\VDesk.Application.csproj" />
     <ProjectReference Include="..\..\src\VDesk.UI.Shared\VDesk.UI.Shared.csproj" />
+    <ProjectReference Include="..\..\src\VDesk.UI.Mobile\VDesk.UI.Mobile.csproj" />
     <ProjectReference Include="..\..\src\VDesk.Engines.Containers\VDesk.Engines.Containers.csproj" />
     <ProjectReference Include="..\..\src\VDesk.Engines.Proxmox\VDesk.Engines.Proxmox.csproj" />
     <ProjectReference Include="..\..\src\VDesk.Transports.Ssh\VDesk.Transports.Ssh.csproj" />

@@ -1,0 +1,19 @@
+# 기준 원본: sdin99/homelab@34704ed (34704edcdb39ce77dbf3e940d32793d6a1f31712, v1.1.0)
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "40 6 * * 1" # 매주 월요일 최신 CVE DB 기준으로 재스캔
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # 공개 레포는 비공개 재사용 워크플로(sdin99/homelab)를 부를 수 없으므로(POLICY [5.3]),
+  # homelab@34704ed (v1.1.0) 사본을 로컬 경로로 호출한다.
+  scan:
+    uses: ./.github/workflows/security-scan.yml

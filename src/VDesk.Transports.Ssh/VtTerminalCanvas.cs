@@ -81,14 +81,36 @@ public sealed class VtTerminalCanvas : Control
     private double _cellWidth = 8.0;
     private double _cellHeight = 18.0;
     private double _baselineY = 14.0;
-    private const double FontSizePx = 13.0;
+    private double _fontSizePx = 13.0;
     private const double PaddingPx = 10.0;
+    private double? _touchDragLastY;
+    private double _touchDragRemainderPx;
 
     private int _scrollOffsetFromBottom;
     private bool _cursorBlinkOn = true;
     private bool _blinkCursor;
 
     public static bool GlobalBlinkCursor { get; set; } = false;
+    public double FontSizePx => _fontSizePx;
+
+    /// <summary>
+    /// Optional one-shot sticky modifier hook used by mobile touch keybars (e.g. Sticky Ctrl / Sticky Alt).
+    /// </summary>
+    public Func<byte[], byte[]>? OutboundModifierInterceptor { get; set; }
+
+    public void SetFontSize(double sizePx)
+    {
+        var clamped = Math.Clamp(Math.Round(sizePx * 2.0) / 2.0, 8.0, 24.0);
+        if (Math.Abs(clamped - _fontSizePx) < 0.05) return;
+
+        _fontSizePx = clamped;
+        MeasureGlyphMetrics();
+        RecalculateGridDimensions(Bounds.Size);
+        _imeClient.NotifyCursorMoved();
+        InvalidateVisual();
+    }
+
+    public void AdjustFontSize(double deltaPx) => SetFontSize(_fontSizePx + deltaPx);
 
     public bool BlinkCursor
     {
@@ -358,11 +380,52 @@ public sealed class VtTerminalCanvas : Control
         _cursorBlinkOn = true;
         InvalidateVisual();
 
-        var props = e.GetCurrentPoint(this).Properties;
-        if (props.IsRightButtonPressed && AllowClipboardPaste)
+        var pt = e.GetCurrentPoint(this);
+        if (e.Pointer.Type == PointerType.Touch)
+        {
+            _touchDragLastY = pt.Position.Y;
+            _touchDragRemainderPx = 0;
+            return;
+        }
+
+        if (pt.Properties.IsRightButtonPressed && AllowClipboardPaste)
         {
             _ = PasteFromClipboardAsync();
             e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (e.Pointer.Type != PointerType.Touch || _touchDragLastY is not { } lastY) return;
+
+        var maxScroll = Buffer.ScrollbackCount;
+        var curY = e.GetPosition(this).Y;
+        _touchDragLastY = curY;
+        if (maxScroll <= 0) return;
+
+        _touchDragRemainderPx += curY - lastY;
+        var lineDelta = (int)(_touchDragRemainderPx / Math.Max(12.0, _cellHeight));
+        if (lineDelta != 0)
+        {
+            _touchDragRemainderPx -= lineDelta * Math.Max(12.0, _cellHeight);
+            var next = Math.Clamp(_scrollOffsetFromBottom + lineDelta, 0, maxScroll);
+            if (next != _scrollOffsetFromBottom)
+            {
+                _scrollOffsetFromBottom = next;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.Pointer.Type == PointerType.Touch)
+        {
+            _touchDragLastY = null;
+            _touchDragRemainderPx = 0;
         }
     }
 
@@ -775,8 +838,8 @@ public sealed class VtTerminalCanvas : Control
 
         var usableW = Math.Max(80, size.Width - PaddingPx * 2);
         var usableH = Math.Max(60, size.Height - PaddingPx * 2);
-        var cols = Math.Clamp((int)Math.Floor(usableW / _cellWidth), 30, 320);
-        var rows = Math.Clamp((int)Math.Floor(usableH / _cellHeight), 8, 160);
+        var cols = Math.Clamp((int)Math.Floor(usableW / _cellWidth), 20, 320);
+        var rows = Math.Clamp((int)Math.Floor(usableH / _cellHeight), 6, 160);
 
         if (cols != Buffer.Cols || rows != Buffer.Rows)
         {
@@ -784,6 +847,15 @@ public sealed class VtTerminalCanvas : Control
             InvalidateVisual();
             TerminalGridResized?.Invoke((uint)cols, (uint)rows, (uint)usableW, (uint)usableH);
         }
+    }
+
+    public Task PasteClipboardAsync() => AllowClipboardPaste ? PasteFromClipboardAsync() : Task.CompletedTask;
+
+    public void SendDirectBytes(byte[] bytes)
+    {
+        if (bytes is not { Length: > 0 }) return;
+        _scrollOffsetFromBottom = 0;
+        UserBytesEntered?.Invoke(bytes);
     }
 
     private async Task PasteFromClipboardAsync()
@@ -808,7 +880,18 @@ public sealed class VtTerminalCanvas : Control
         }
     }
 
-    private void EmitUtf8(string s) => UserBytesEntered?.Invoke(Encoding.UTF8.GetBytes(s));
+    private void EmitUtf8(string s)
+    {
+        var raw = Encoding.UTF8.GetBytes(s);
+        if (OutboundModifierInterceptor is { } interceptor)
+        {
+            raw = interceptor(raw);
+        }
+        if (raw.Length > 0)
+        {
+            UserBytesEntered?.Invoke(raw);
+        }
+    }
 
     private SolidColorBrush GetBrush(Color col)
     {

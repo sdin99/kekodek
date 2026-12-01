@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android's <domain-config> only matches hostnames and cannot express RFC 6598 Tailscale CGNAT CIDRs
+  (100.64.0.0/10, fd7a:115c:a1e0::/48) used by TailscaleRemoteWebGateway over WireGuard tunnels.
+  TailscaleDeckClient strictly rejects any non-CGNAT / non-loopback HTTP endpoint at the application layer,
+  and ProxmoxRuntimeEngine / SshAuthBuilder / FtpVirtualFileSystem enforce HTTPS / SSH-2 / Explicit FTPS.
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>

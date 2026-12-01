@@ -37,6 +37,8 @@ public sealed class VncSessionView : UserControl, ISessionControlHandle
 
     private int _fbWidth;
     private int _fbHeight;
+    private ushort _lastX;
+    private ushort _lastY;
     private byte _pointerMask;
     private string? _interactivePassword;
     private bool _wasInteractiveAttempt;
@@ -68,7 +70,7 @@ public sealed class VncSessionView : UserControl, ISessionControlHandle
             if (e.Key == Key.Enter) ConnectFromPrompt();
         };
 
-        var connectBtn = new Button { Content = "Connect VNC", Classes = { "primary" } };
+        var connectBtn = new Button { Content = LocalizationService.T("Action.Connect"), Classes = { "primary" } };
         connectBtn.Click += (_, _) => ConnectFromPrompt();
 
         _authBanner = new Border
@@ -149,6 +151,77 @@ public sealed class VncSessionView : UserControl, ISessionControlHandle
     }
 
     public void FitResolution() => _displayImage.InvalidateVisual();
+
+    public async Task SendRightClickAtLastPointerAsync()
+    {
+        if (_stream is null || _fbWidth <= 0 || _fbHeight <= 0) return;
+        await SendRawPointerPacketAsync(4, _lastX, _lastY);
+        await Task.Delay(35);
+        await SendRawPointerPacketAsync(0, _lastX, _lastY);
+    }
+
+    public async Task SendCtrlAltDelAsync()
+    {
+        if (_stream is null) return;
+        await SendRawKeysymAsync(0xFFE3, down: true); // LeftCtrl
+        await SendRawKeysymAsync(0xFFE9, down: true); // LeftAlt
+        await SendRawKeysymAsync(0xFFFF, down: true); // Delete
+        await Task.Delay(35);
+        await SendRawKeysymAsync(0xFFFF, down: false);
+        await SendRawKeysymAsync(0xFFE9, down: false);
+        await SendRawKeysymAsync(0xFFE3, down: false);
+    }
+
+    public async Task SendTextAsync(string text)
+    {
+        if (_stream is null || string.IsNullOrEmpty(text)) return;
+        foreach (var ch in text)
+        {
+            uint keysym = ch switch
+            {
+                '\r' or '\n' => 0xFF0D,
+                '\t' => 0xFF09,
+                >= ' ' and <= '~' => ch,
+                _ => 0
+            };
+            if (keysym == 0) continue;
+            await SendRawKeysymAsync(keysym, down: true);
+            await SendRawKeysymAsync(keysym, down: false);
+        }
+    }
+
+    private async Task SendRawPointerPacketAsync(byte mask, ushort x, ushort y)
+    {
+        if (_stream is null) return;
+        var msg = new byte[6];
+        msg[0] = 5;
+        msg[1] = mask;
+        BinaryPrimitives.WriteUInt16BigEndian(msg.AsSpan(2, 2), x);
+        BinaryPrimitives.WriteUInt16BigEndian(msg.AsSpan(4, 2), y);
+        try
+        {
+            await _writeLock.WaitAsync();
+            try { await _stream.WriteAsync(msg); }
+            finally { _writeLock.Release(); }
+        }
+        catch { }
+    }
+
+    private async Task SendRawKeysymAsync(uint keysym, bool down)
+    {
+        if (_stream is null) return;
+        var msg = new byte[8];
+        msg[0] = 4;
+        msg[1] = down ? (byte)1 : (byte)0;
+        BinaryPrimitives.WriteUInt32BigEndian(msg.AsSpan(4, 4), keysym);
+        try
+        {
+            await _writeLock.WaitAsync();
+            try { await _stream.WriteAsync(msg); }
+            finally { _writeLock.Release(); }
+        }
+        catch { }
+    }
 
     private void ConnectFromPrompt()
     {
@@ -467,6 +540,8 @@ public sealed class VncSessionView : UserControl, ISessionControlHandle
         var pos = e.GetPosition(_displayImage);
         var x = (ushort)Math.Clamp((int)Math.Round(pos.X / _displayImage.Bounds.Width * _fbWidth), 0, _fbWidth - 1);
         var y = (ushort)Math.Clamp((int)Math.Round(pos.Y / _displayImage.Bounds.Height * _fbHeight), 0, _fbHeight - 1);
+        _lastX = x;
+        _lastY = y;
 
         var msg = new byte[6];
         msg[0] = 5;
